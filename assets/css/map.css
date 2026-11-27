@@ -1,0 +1,25 @@
+.mapview{position:relative;overflow:hidden;background:#e5e3df;touch-action:none;user-select:none}
+.mv-layer{position:absolute;inset:0;display:block}
+.mv-ui{position:absolute;inset:0;pointer-events:none;font:13px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.mv-ui>*{pointer-events:auto}
+.mv-ui button{font:inherit;cursor:pointer}
+.mv-styles{position:absolute;top:10px;left:10px;display:flex;background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.3);overflow:hidden}
+.mv-styles button{border:0;background:#fff;padding:7px 12px;color:#3c4043;font-weight:500}
+.mv-styles button+button{border-left:1px solid #e3e3e3}
+.mv-styles button.on{background:#e8f0fe;color:#1a73e8}
+.mv-zoom{position:absolute;right:10px;bottom:96px;display:flex;flex-direction:column;background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.3);overflow:hidden}
+.mv-zoom button{border:0;background:#fff;width:40px;height:40px;font-size:22px;color:#3c4043;line-height:1}
+.mv-zoom button+button{border-top:1px solid #e3e3e3}
+.mv-zoom button:hover,.mv-styles button:hover,.mv-3d:hover,.mv-full:hover,.mv-compass:hover{background:#f1f3f4}
+.mv-3d{position:absolute;right:10px;bottom:46px;width:40px;height:40px;border:0;border-radius:8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);font-weight:700;color:#3c4043}
+.mv-3d.on{color:#1a73e8}
+.mv-compass{position:absolute;right:10px;bottom:190px;width:40px;height:40px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
+.mv-full{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
+.mv-scale{position:absolute;left:10px;bottom:22px;display:flex;align-items:center;gap:6px;font-size:11px;color:#3c4043;background:rgba(255,255,255,.75);padding:2px 6px;border-radius:3px}
+.mv-scale-bar{height:6px;border:2px solid #3c4043;border-top:0}
+.mv-attr{position:absolute;right:0;bottom:0;font-size:10.5px;color:#5f6368;background:rgba(255,255,255,.75);padding:1px 6px}
+.mv-coord{position:absolute;left:10px;bottom:4px;font-size:11px;color:#3c4043;background:rgba(255,255,255,.75);padding:0 6px;border-radius:3px}
+.mv-coord:empty{display:none}
+.mv-tip{position:fixed;z-index:9999;background:#fff;color:#202124;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:8px 10px;font:12.5px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;max-width:300px;pointer-events:none;display:none}
+.mapview.mv-fullscreen{position:fixed !important;inset:0 !important;z-index:900;width:auto !important;height:auto !important;border-radius:0 !important}
+body.mv-lock{overflow:hidden}

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOVCON — Convoy Planning &amp; Monitoring (simulator)</title>
+<meta name="description" content="Training simulator for military convoy planning and monitoring: brigades, BD teams, safe points, pickets and live convoy tracking. Synthetic data only.">
+<meta name="theme-color" content="#0d1310">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/map.css">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/movcon.css">
+</head>
+<body>
+<div id="loading"><div class="ld-emb"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2.5l14.5 5v10.8c0 9.3-6.1 16.3-14.5 19.6C11.6 34.6 5.5 27.6 5.5 18.3V7.5z" fill="#18231c" stroke="#c9a54a" stroke-width="1.6"/><path d="M12.5 28.5L20 12l7.5 16.5" fill="none" stroke="#c9a54a" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.2 23h7.6" stroke="#c9a54a" stroke-width="1.7" stroke-linecap="round"/><circle cx="20" cy="8.6" r="1.7" fill="#e7ece6"/></svg></div><b>MOVCON</b><span class="ld-sub">Preparing the area of operations</span><div class="bar"><i></i></div><span class="small">Building terrain, road network and convoy timelines…</span></div>
+<header id="top">
+  <div id="classbar"><b>UNCLASSIFIED</b><span>// TRAINING SIMULATOR · SYNTHETIC DATA ONLY</span></div>
+  <div class="bar1">
+    <a class="brand" href="#/" id="brandLink" title="Go to your dashboard"><span class="emb"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2.5l14.5 5v10.8c0 9.3-6.1 16.3-14.5 19.6C11.6 34.6 5.5 27.6 5.5 18.3V7.5z" fill="#18231c" stroke="#c9a54a" stroke-width="1.6"/><path d="M12.5 28.5L20 12l7.5 16.5" fill="none" stroke="#c9a54a" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.2 23h7.6" stroke="#c9a54a" stroke-width="1.7" stroke-linecap="round"/><circle cx="20" cy="8.6" r="1.7" fill="#e7ece6"/></svg></span><span class="bt"><b>MOVCON</b><i>Convoy Planning &amp; Monitoring</i></span></a>
+    <nav id="crumbs" aria-label="You are here"></nav>
+    <div class="sp"></div>
+    <div class="ctl" id="transport">
+      <button class="tbtn primary" id="btnPlay"></button>
+      <button class="tbtn" id="btnStop" title="Reset the simulation to the start of the operation"></button>
+      <div class="speed" id="speedSeg" role="group" aria-label="Simulation speed"></div>
+      <div class="clock" id="clockBox"><div class="cl1"><b id="clockT">04:00</b><span id="clockL">simulated time</span></div><div class="cprog" id="clockProg" title="Operation timeline. Click to jump to a moment."><i id="clockBar"></i></div><span id="clockEta"></span></div>
+    </div>
+    <button id="alertChip"></button>
+    <button class="iconbtn" id="bellBtn" aria-label="Notifications" title="Live notifications"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.3 16h15.4L18 12.6V9a6 6 0 0 0-6-6zM9.5 18.5a2.5 2.5 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="bellN"></span></button>
+    <div class="who" id="whoChip"></div>
+  </div>
+</header>
+<main>
+  <section class="page" id="login"></section>
+  <section class="page" id="bdehome"></section>
+  <section class="page" id="home"></section>
+  <section class="page" id="convoy"></section>
+  <section class="page" id="plan"></section>
+  <section class="page" id="brigade"></section>
+  <section class="page" id="unit"></section>
+  <section class="page" id="cmd"></section>
+  <section class="page" id="picket"></section>
+</main>
+<div class="modal" id="modal"></div>
+<div id="toasts" aria-live="polite"></div>
+<aside id="drawer" aria-label="Notifications"><div class="dh"><div><b>Live notifications</b><span id="drScope"></span></div><button class="x" id="drClose" aria-label="Close">×</button></div><div class="chips" id="drChips"></div><div id="drList"></div></aside>
+<script src="assets/js/world-data.js"></script>
+<script src="assets/js/gen.js"></script>
+<script src="assets/js/map-engine.js"></script>
+<script src="assets/js/sim.js"></script>
+<script src="assets/js/app-base.js"></script>
+<script src="assets/js/app-ui.js"></script>
+</body>
+</html>

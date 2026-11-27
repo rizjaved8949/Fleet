@@ -1,0 +1,17 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Vercel
+.vercel
+
+# Node (only if you add tooling later)
+node_modules/
+npm-debug.log*
+
+# Local backups and scratch files
+_backup/
+*.local.html
