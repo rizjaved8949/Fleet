@@ -15,3 +15,10 @@ npm-debug.log*
 # Local backups and scratch files
 _backup/
 *.local.html
+
+# Confidential documents (proposals) - keep out of the public repo
+*.docx
+~$*
+*.pptx
+*.ppt
+*.pdf

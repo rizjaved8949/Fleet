@@ -1,3 +1,8 @@
 _backup
 README.md
 .gitignore
+*.docx
+~$*
+*.pptx
+*.ppt
+*.pdf

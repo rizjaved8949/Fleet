@@ -12,11 +12,11 @@ const MILV = (function () {
   const OL = { base: '#59642f', dark: '#363d1b', light: '#7f8b4c', cover: '#6e7849', glass: '#22303a', tank: '#8a945d' };
   const GR = { base: '#a3a8ad', dark: '#6f757b', light: '#c7cbcf', cover: '#b3b8bd', glass: '#5f6368', tank: '#bfc3c7' };
   const SPEC = {
-    'Pickup (command)': { k: 'cmd', w: 0.5, m: 5.4 }, 'Pickup (team command)': { k: 'cmd', w: 0.5, m: 5.4 },
-    'Truck 6x6': { k: 'truck', w: 0.4, m: 8.5 }, 'Fuel tanker': { k: 'tanker', w: 0.4, m: 9 }, 'Troop carrier': { k: 'apc', w: 0.46, m: 7.5 },
+    'S/D Cabin (EAP)': { k: 'cmd', w: 0.5, m: 5.4 }, 'S/D Cabin (team)': { k: 'cmd', w: 0.5, m: 5.4 },
+    '5 Ton': { k: 'truck', w: 0.4, m: 8.5 }, '2½ Ton': { k: 'truck', w: 0.42, m: 7 }, 'Fuel tanker': { k: 'tanker', w: 0.4, m: 9 }, 'TCV (EAP)': { k: 'apc', w: 0.46, m: 7.5 }, 'MRAP': { k: 'mrap', w: 0.5, m: 7.4 },
     'Recovery vehicle': { k: 'recovery', w: 0.42, m: 9.5 }, 'Ambulance': { k: 'amb', w: 0.46, m: 6.2 }, 'Bomb disposal vehicle': { k: 'mrap', w: 0.5, m: 7.4 }
   };
-  const NAMES = { 'Pickup (command)': 'Command 4×4', 'Pickup (team command)': 'Team command 4×4', 'Truck 6x6': 'Cargo truck 6×6', 'Fuel tanker': 'Fuel tanker 6×6', 'Troop carrier': 'Armoured troop carrier', 'Recovery vehicle': 'Recovery vehicle', 'Ambulance': 'Field ambulance', 'Bomb disposal vehicle': 'Bomb-disposal MRAP' };
+  const NAMES = { 'S/D Cabin (EAP)': 'S/D Cabin (EAP)', 'S/D Cabin (team)': 'S/D Cabin (team command)', '5 Ton': '5 Ton (soft skin)', '2½ Ton': '2½ Ton (soft skin)', 'Fuel tanker': 'Fuel tanker (soft skin)', 'TCV (EAP)': 'TCV (EAP)', 'MRAP': 'MRAP', 'Recovery vehicle': 'Recovery vehicle', 'Ambulance': 'Ambulance', 'Bomb disposal vehicle': 'BD vehicle (MRAP)' };
   function rr(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   function poly(g, pts) { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); }
   function part(g, fill) { g.fillStyle = fill; g.stroke(); g.fill(); }
@@ -49,7 +49,7 @@ const MILV = (function () {
     }
   }
   function draw(g, x, y, ang, type, o) {
-    o = o || {}; const sp = SPEC[type] || SPEC['Truck 6x6']; const L = o.len || 22; const W = L * sp.w; const C = o.stale ? GR : OL;
+    o = o || {}; const sp = SPEC[type] || SPEC['5 Ton']; const L = o.len || 22; const W = L * sp.w; const C = o.stale ? GR : OL;
     g.save(); g.translate(x, y);
     if (o.det) { g.fillStyle = 'rgba(249,171,0,.35)'; g.beginPath(); g.arc(0, 0, L * 0.72, 0, 7); g.fill(); }
     if (o.ring) { g.fillStyle = o.ring + '33'; g.strokeStyle = o.ring; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, L * 0.66, 0, 7); g.fill(); g.stroke(); }
@@ -57,13 +57,14 @@ const MILV = (function () {
     g.rotate(-ang); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 3; g.shadowOffsetY = 1;
     body(g, sp.k, L, W, C);
     g.restore();
+    if (o.jam) { const jx = x - L * 0.5, jy = y + L * 0.45, r = Math.max(5, L * 0.17); g.save(); g.fillStyle = '#1a4fa0'; g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.arc(jx, jy, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '700 ' + Math.round(r * 1.2) + 'px IBM Plex Mono,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.jam === 'MP-300' ? 'M' : 'J', jx, jy + 0.5); g.restore(); }
     if (o.role) { const bx = x + L * 0.5, by = y - L * 0.5, r = Math.max(6, L * 0.2); g.save(); g.fillStyle = '#1d2a22'; g.strokeStyle = '#e2c46f'; g.lineWidth = 1.5; g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#e2c46f'; g.font = '700 ' + Math.round(r * 1.25) + 'px IBM Plex Mono,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(o.role), bx, by + 0.5); g.restore(); }
   }
   function lenFor(V, x, y, big) { const ppm = V.pxPerM ? V.pxPerM(x, y) : 0.05; return Math.max(big ? 32 : 27, Math.min(big ? 90 : 78, 8 * ppm * 2.6)); }
   function screenAng(V, q) { if (V.mode !== '3d') return q.h; const a = V.toScreen(q.x, q.y, 3), b = V.toScreen(q.x + Math.cos(q.h) * 30, q.y + Math.sin(q.h) * 30, 3); return a && b ? Math.atan2(-(b[1] - a[1]), b[0] - a[0]) : q.h; }
   function label(g, x, y, text, col) { g.save(); g.font = '700 10px IBM Plex Mono,monospace'; const w = g.measureText(text).width + 10; g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 1.5; MAPENG.roundRect(g, x - w / 2, y - 8, w, 15, 4); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(text, x, y + 3.5); g.restore(); }
   const cache = {};
-  function icon(type, w, h) { const key = type + '|' + w; if (cache[key]) return cache[key]; const c = document.createElement('canvas'); const d = 2; h = h || Math.round(w * 0.55); c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const sp = SPEC[type] || SPEC['Truck 6x6']; const L = Math.min(w * 0.78, h / (sp.w * 1.15)); draw(g, w / 2 - L * 0.03, h / 2, 0, type, { len: L }); return cache[key] = c.toDataURL(); }
+  function icon(type, w, h) { const key = type + '|' + w; if (cache[key]) return cache[key]; const c = document.createElement('canvas'); const d = 2; h = h || Math.round(w * 0.55); c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const sp = SPEC[type] || SPEC['5 Ton']; const L = Math.min(w * 0.78, h / (sp.w * 1.15)); draw(g, w / 2 - L * 0.03, h / 2, 0, type, { len: L }); return cache[key] = c.toDataURL(); }
   function img(type, w) { return '<img src="' + icon(type, w) + '" alt="" title="' + esc(NAMES[type] || type) + '">'; }
   return { draw, lenFor, screenAng, label, icon, img, name: t => NAMES[t] || t, SPEC };
 })();
@@ -470,7 +471,7 @@ function renderBdeHome() {
   // teams table
   const roster = SIM.teamsOf(B.id); let th = '<tr><th style="padding-left:16px">Team</th><th>Commander</th><th>Strength</th><th>Assignments and current activity</th></tr>';
   roster.forEach((t, ti) => { const asg = plans.map(P => ({ P, u: P.units.find(u => u.teamKey === t.key) })).filter(x => x.u); const col = UCOL[ti % UCOL.length];
-    th += '<tr class="teamrow"><td style="padding-left:16px"><span class="sw" style="background:' + col + '"></span><b>' + esc(t.name) + '</b><div class="tiny muted">' + t.vehicles.map(v => esc(MILV.name(v.type))).join(' · ') + '</div></td><td class="small">' + esc(mStr(t.cdr)) + '<div class="tiny muted">2nd: ' + esc(mStr(t.cdr2)) + '</div></td><td class="small num">' + t.members.length + ' pers.<div class="tiny muted">' + t.members.filter(m => m.role === 'BD operator').length + ' BD ops · ' + t.members.filter(m => m.role === 'Mine clearance').length + ' mine clr.</div></td><td><div class="asg">'
+    th += '<tr class="teamrow"><td style="padding-left:16px"><span class="sw" style="background:' + col + '"></span><b>' + esc(t.name) + '</b> ' + catPill(t.cat) + '<div class="tiny muted">' + t.vehicles.map(v => esc(MILV.name(v.type))).join(' · ') + '</div></td><td class="small">' + esc(mStr(t.cdr)) + '<div class="tiny muted">2nd: ' + esc(mStr(t.cdr2)) + '</div></td><td class="small num">' + t.members.length + ' pers.<div class="tiny muted">' + t.members.filter(m => m.role === 'BD operator').length + ' BD ops · ' + t.members.filter(m => m.role === 'Mine clearance').length + ' mine clr.</div></td><td><div class="asg">'
       + (asg.length ? asg.map(({ P, u }) => { const now = tOf(P.id); const kk = stepOf(P.id, u.id, now); const cu = clearedUpTo(P, u, now); const pct = Math.round((cu - u.a) / Math.max(1, u.b - u.a) * 100); const pks = P.pickets.filter(p => p.unit === u.id); const up = pks.filter(p => stepOf(P.id, p.id, now) === 3).length; const sps = planSafePoints(P).filter(sp => sp.unit === u.id);
         return '<div class="a1"><div><b>' + esc(P.name) + '</b> <span class="faint">· ' + esc(P.date || '') + '</span><div class="tiny muted">Clears km ' + km(u.a) + '–' + km(u.b) + ' · ' + sps.length + ' safe pt · ' + up + '/' + pks.length + ' pickets up</div></div><div class="small"><span class="pill ' + (kk === 0 || kk >= 6 ? 'grey' : kk >= 3 ? 'green' : 'navy') + '">' + esc(U_STEPS[kk]) + '</span></div><div><div class="prog"><i style="width:' + pct + '%;background:' + col + '"></i></div><div class="tiny muted num">' + pct + '% cleared</div></div></div>'; }).join('') : '<span class="small muted">Not assigned to a convoy.</span>') + '</div></td></tr>'; });
   const te = $('#bTeams'); if (te.dataset.h !== th) { te.dataset.h = th; te.innerHTML = th; }
@@ -510,8 +511,8 @@ vehiclesHTML = (function (orig) { return function (P, now, c) { return '<div cla
 renderConvoy = (function (orig) { return function (force) { orig(force); const s = $('#pkTerm'); if (s && !s.onchange) s.onchange = () => { if (s.value) go('#/picket/' + CV.id + '/' + s.value); }; }; })(renderConvoy);
 legendHTML = function (extra) {
   return '<button class="lx" title="Hide legend" onclick="this.parentNode.classList.add(\'collapsed\')">×</button><button class="lshow" onclick="this.parentNode.classList.remove(\'collapsed\')">Show legend</button><div class="lt">Convoy vehicles</div>'
-    + '<div class="r">' + MILV.img('Pickup (command)', 30) + 'Command 4×4 (gold ring = 1st / 2nd commander)</div><div class="r">' + MILV.img('Truck 6x6', 30) + 'Cargo truck 6×6</div><div class="r">' + MILV.img('Fuel tanker', 30) + 'Fuel tanker</div><div class="r">' + MILV.img('Troop carrier', 30) + 'Armoured troop carrier</div><div class="r">' + MILV.img('Recovery vehicle', 30) + 'Recovery · ' + MILV.img('Ambulance', 30) + 'Ambulance</div>'
-    + '<div class="lt">Teams and pickets</div><div class="r">' + MILV.img('Bomb disposal vehicle', 30) + 'BD team MRAP (ring = team colour)</div><div class="r"><span style="display:inline-block;width:22px;height:10px;background:#7e57c2;opacity:.55"></span>BD team area · dark = cleared</div><div class="r">' + UI.person('#188038') + 'Picket: one soldier at the post</div><div class="r">' + UI.person('#6f7a72', true) + 'Planned post, soldier not dropped off yet</div><div class="r">' + MILV.img('Pickup (team command)', 30) + 'Picket team vehicle</div><div class="r">' + IC.dotc('#d93025') + 'Reported problem</div><div class="r"><span style="display:inline-block;width:20px;height:6px;background:#1a73e8;border-radius:3px"></span>Route (dashed = off-road)</div>' + (extra || '');
+    + '<div class="r">' + MILV.img('S/D Cabin (EAP)', 30) + 'S/D Cabin (gold ring = 1st / 2nd commander)</div><div class="r"><span class="jdot">J</span>Jammer vehicle (WB-300; M = MP-300)</div><div class="r">' + MILV.img('TCV (EAP)', 30) + 'TCV (troops)</div><div class="r">' + MILV.img('5 Ton', 30) + '5 Ton / 2½ Ton (soft skin)</div><div class="r">' + MILV.img('Fuel tanker', 30) + 'Fuel tanker</div><div class="r">' + MILV.img('Recovery vehicle', 30) + 'Recovery · ' + MILV.img('Ambulance', 30) + 'Ambulance</div>'
+    + '<div class="lt">Teams and pickets</div><div class="r">' + MILV.img('Bomb disposal vehicle', 30) + 'BD team MRAP (ring = team colour)</div><div class="r"><span style="display:inline-block;width:22px;height:10px;background:#7e57c2;opacity:.55"></span>BD team area · dark = cleared</div><div class="r">' + UI.person('#188038') + 'Picket: one soldier at the post</div><div class="r">' + UI.person('#6f7a72', true) + 'Planned post, soldier not dropped off yet</div><div class="r">' + MILV.img('S/D Cabin (team)', 30) + 'Picket team vehicle</div><div class="r">' + IC.dotc('#d93025') + 'Reported problem</div><div class="r"><span style="display:inline-block;width:20px;height:6px;background:#1a73e8;border-radius:3px"></span>Route (dashed = off-road)</div>' + (extra || '');
 };
 function addFieldBar(kind, P, ent) {
   const sec = $('#' + (kind === 'pk' ? 'picket' : kind)); let bar = $('.fieldbar', sec); if (!bar) { bar = document.createElement('div'); bar.className = 'fieldbar'; sec.prepend(bar); } sec.classList.add('field');
@@ -718,7 +719,7 @@ function drawBDX(V, P, now, small) {
   const base = SIM.baseByName(P.brigade.base); const single = T.bdx.mode === 'single'; const n = single ? 1 : P.units.length; const g = V.g; const aboard = teamsAboard(P, now);
   let lead = null;
   for (let j = n - 1; j >= 0; j--) { const q = tr.gps(Math.max(SIM.DAY0, now - j * 0.12)); if (Math.hypot(q.x - base.x, q.y - base.y) < 150) continue; const p = V.toScreen(q.x, q.y, 3); if (!p) continue;
-    const len = small ? thumbLen(V, q) : MILV.lenFor(V, q.x, q.y, true); MILV.draw(g, p[0], p[1], MILV.screenAng(V, q), single ? 'Troop carrier' : 'Bomb disposal vehicle', { len, ring: single ? '#25432f' : UCOL[j % UCOL.length] }); if (j === 0) lead = { p, len, q }; }
+    const len = small ? thumbLen(V, q) : MILV.lenFor(V, q.x, q.y, true); MILV.draw(g, p[0], p[1], MILV.screenAng(V, q), single ? 'TCV (EAP)' : 'Bomb disposal vehicle', { len, ring: single ? '#25432f' : UCOL[j % UCOL.length] }); if (j === 0) lead = { p, len, q }; }
   if (!lead || small) return;
   MILV.label(g, lead.p[0], lead.p[1] - lead.len * 0.62 - 9, 'BD transport' + (aboard.length ? ' · ' + aboard.length + ' team' + (aboard.length > 1 ? 's' : '') : ' · empty'), '#25432f');
   V.hit(lead.p[0], lead.p[1], 14, '<b>BD transport</b> · ' + esc(BD_MODES[T.bdx.mode] || '') + '<br>' + (aboard.length ? 'Aboard: ' + aboard.map(u => esc(u.name)).join(', ') : 'No team aboard — on its way to collect the teams') + '<br>Pickets are not collected by this run; they stay until the convoy has passed.', { type: 'unit', plan: P.id });
@@ -792,6 +793,7 @@ function drawPicketMark(V, P, pk, st, p, now, sel) {
     if (d) { g.save(); g.strokeStyle = 'rgba(95,99,104,.45)'; g.setLineDash([2, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(s[0], s[1]); g.lineTo(d[0], d[1]); g.stroke(); g.restore(); }
     personGlyph(g, s[0], s[1], r, 'rgba(255,255,255,.9)', '#6f7a72', true);
     V.hit(s[0], s[1], 14, '<b>' + pk.name + ' · ' + esc(pkWho(pk)) + '</b><br>Planned post — not dropped off yet<br>Rides with ' + esc(team) + ' until the clearance reaches km ' + km(pk.s) + '<br>Ground ' + Math.round(MAPENG.elev(pk.x, pk.y)) + ' m', { type: 'picket', id: pk.id, plan: P.id }); return; }
+  if (!p) return; // soldier off-screen on this map
   // the moment of the drop: a ring grows at the roadside where the team lets the soldier off
   if (pk._tDrop != null && now >= pk._tDrop && now < pk._tDrop + 4) { const d = V.toScreen(pk.dropX, pk.dropY, 3); if (d) { const f = (now - pk._tDrop) / 4; g.save(); g.globalAlpha = 1 - f; g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.arc(d[0], d[1], 8 + 26 * f, 0, 7); g.stroke(); g.restore(); } }
   personGlyph(g, p[0], p[1], r, st.k < 2 ? PCOL.blue : col, '#fff', false);

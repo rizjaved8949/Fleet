@@ -85,7 +85,24 @@ The login screen fills in these credentials for you.
    - **Release:** when the route is cleared and the pickets are in position, the brigade releases the convoy, which moves from checkpoint to checkpoint.
    - **Return:** the transport collects every team on the way back. The pickets stay in place until the convoy has passed, and are then collected.
 4. **Brigade users** confirm field reports, mark team and picket steps, release the convoy and send updates to the Secretariat. **Secretariat users** monitor every brigade and acknowledge red alerts.
-5. **Plan a new convoy** from a dashboard. You set the route, checkpoints, BD team areas and how the teams travel. Pickets can be placed automatically every 100 m, 200 m, 500 m, 1 km and so on, and you choose the soldier for each post. Then you set the vehicles and the alert rules.
+5. **Plan a new convoy** from a dashboard. You set the route, checkpoints, BD team areas and how the teams travel. Pickets can be placed automatically every 100 m, 200 m, 500 m, 1 km and so on, and you choose the soldier for each post. Then you set the movement type, the vehicles and jammers, and the alert rules and SOP times.
+6. **Movement SOP.** The planner checks every convoy against the movement SOP before it can be saved:
+   - at least 3 vehicles, and a QRF (3 × S/D Cabin)
+   - 1 jammer vehicle in every 3 (WB-300 only; one MP-300 allowed)
+   - seats per vehicle; troops only in EAP vehicles
+   - the convoy commander's rank for the convoy size, and a 2nd packet commander for more than 15 vehicles
+   - an ambulance with every WRD convoy
+   - departure before the cut-off (14:30 for an emergency QRF)
+   - WRD and rearward convoys in 3 packets, each with its own commander and jammer cover
+   - an LMG vehicle, and before moving: EME jammer test, dual comms, BPJs and helmets, drivers briefed
+   - no movement on Fridays, one WRD a week, rearward movements on one day a week
+   - for a rearward move: a police patrol, and seats for the leave party
+
+   Movements outside a brigade's area go to the Secretariat for **movement sanction** and join the operation once sanctioned. Both dashboards show movement statistics per day against jammer, EAP-vehicle and dog holdings.
+
+   **Demo convoys, one per case.** C1 runs to plan. C2, C6, C10 and C12 are cancelled. C3 is the WRD (3 packets) and C10 the rearward move (police patrol, leave party). C2 and C6 were sanctioned by the Secretariat. C9 shows overtaking and C11 a drop-off on the move. C13 has 18 vehicles in 2 packets with an MP-300. In C14 the BD clearance runs past 10:30. C15 is held past the cut-off and postponed. C16 is not closed by 16:00. C17 is an emergency medevac on a Friday. The sanction queue starts with one request waiting (Convoy 18) and one not sanctioned (Convoy 19).
+
+   The SOP figures live in `SOP_CFG` and `DEFAULT_RULES` at the top of `assets/js/sim.js`. The sanction deadlines and holdings there are placeholders: set them to your own figures.
 
 ### Key terms
 
@@ -96,6 +113,12 @@ The login screen fills in these credentials for you.
 | **Picket** | **One soldier** posted beside the route, usually on high ground, to watch the road while the convoy passes. |
 | **Safe point (SP)** | A group of picket posts close together on one team's stretch. |
 | **Checkpoint (CP)** | A planned halt on the route. |
+| **BD party category** | A, B+, B or C. Sets the team's make-up (searchers, scouts, dog handlers, ECM operator) and the threat zone it may work in. |
+| **QRF** | Quick reaction force that moves with every convoy (3 × S/D Cabin). |
+| **Jammer vehicle** | A vehicle fitted with a WB-300 (or one MP-300). The SOP needs 1 in every 3 vehicles; marked **J** on the map. |
+| **Movement type** | Routine, WRD, Rearward or Emergency. Each type has its own SOP checks. |
+| **SOP times** | BD and pickets clear by 10:30, no departure after 15:00 (QRF 14:30), movement closed by 16:00 in winter or 18:00 in summer (WRD 16:30), WRD ready in the WRD ground by 10:00. All can be changed in the planner. |
+| **Packet** | A part of a WRD or rearward convoy (3 packets), or of a convoy of more than 15 vehicles (2). Each has its own commander and jammer cover. |
 | **1st / 2nd commander** | The leading vehicle (1st) and the last vehicle (2nd) of the convoy. |
 
 ---
@@ -117,13 +140,14 @@ The login screen fills in these credentials for you.
 │       ├── map-engine.js   Offline map renderer: Map / Satellite / Terrain styles, 3D view, routing
 │       ├── sim.js          Simulation engine: brigades, teams, convoys, BD transport, pickets, timeline
 │       ├── app-base.js     Base screens: state, convoy screens, field terminals, planner, router, clock
-│       └── app-ui.js       UI layer: login, dashboards, speed control, notifications, panels, map drawing
+│       ├── app-ui.js       UI layer: login, dashboards, speed control, notifications, panels, map drawing
+│       └── app-sop.js      Movement SOP layer: SOP checks, movement types, jammers, BD categories, sanction
 ├── vercel.json             Clean URLs and security headers
 ├── .vercelignore           Files Vercel should not upload
 └── .gitignore
 ```
 
-The scripts are classic scripts (not ES modules) and must keep the order above, because each file uses globals defined by the files before it. `app-ui.js` builds on `app-base.js` by wrapping its functions (`fn = (orig => function () { … })(fn)`), so make UI changes there.
+The scripts are classic scripts (not ES modules) and must keep the order above, because each file uses globals defined by the files before it. `app-ui.js` builds on `app-base.js`, and `app-sop.js` builds on `app-ui.js`, by wrapping their functions (`fn = (orig => function () { … })(fn)`), so make UI changes there.
 
 ---
 
