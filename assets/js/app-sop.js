@@ -72,7 +72,7 @@ function sopChecks(F) {
   add(F.dep <= F.rules.cutoff ? 'ok' : 'block', F.dep <= F.rules.cutoff ? 'Departure ' + hm(F.dep) + ', before the cut-off (' + hm(F.rules.cutoff) + ').' : 'Departure ' + hm(F.dep) + ' is after the cut-off (' + hm(F.rules.cutoff) + '). No convoy may start after the cut-off.');
   if (F.estClose != null) add(F.estClose <= F.rules.closeBy ? 'ok' : 'warn', (F.estClose <= F.rules.closeBy ? 'Expected to close by about ' : 'Expected to close about ') + hm(F.estClose) + (F.estClose <= F.rules.closeBy ? ', before ' : ', after ') + 'the close time (' + hm(F.rules.closeBy) + ').');
   add('ok', 'BD and pickets to be clear by ' + hm(F.rules.bdClearBy) + '.');
-  if (F.extent === 'inter') add('ok', 'Outside the brigade’s area: movement sanction by the Secretariat.');
+  if (F.extent === 'inter') add('ok', 'Outside the brigade’s area: movement sanction by Movement Control.');
   // the week: no movement on Fridays, one WRD a week, rearward moves on one day a week
   const C = SIM.SOP_CFG; const day = String(F.date || '').slice(0, 3);
   if (F.date && C.noMoveDays.includes(day) && F.movType !== 'Emergency') add('block', 'No movement on ' + (day === 'Fri' ? 'Fridays' : day) + ' (emergency movements only).');
@@ -80,7 +80,7 @@ function sopChecks(F) {
   if (F.movType === 'WRD') { const w = mine.filter(o => o.mov === 'WRD'); add(w.length >= C.wrdPerWeek ? 'block' : 'ok', w.length >= C.wrdPerWeek ? 'Only ' + C.wrdPerWeek + ' WRD a week: ' + w.map(o => o.name + ' (' + o.date + ')').join(', ') + ' already planned.' : 'The brigade’s WRD for this week.'); }
   if (F.movType === 'Rearward' && F.date) { const days = [...new Set(mine.filter(o => o.mov === 'Rearward' && o.date !== F.date).map(o => o.date))]; add(days.length >= C.rearwardDaysPerWeek ? 'block' : 'ok', days.length >= C.rearwardDaysPerWeek ? 'Rearward movements run on one day a week; this brigade’s rearward day is ' + days.join(', ') + '.' : 'Rearward day for this week: ' + F.date + '.'); }
   if ((F.movType === 'WRD' || F.movType === 'Rearward') && F.date) { const clash = mine.filter(o => o.date === F.date && (o.mov === 'WRD' || o.mov === 'Rearward') && o.mov !== F.movType); if (clash.length) add('warn', 'Keep rearward movements apart from the WRD: ' + clash.map(o => o.name).join(', ') + ' on the same day.'); }
-  if (F.isDraft && F.date) { const ahead = C.week.indexOf(F.date) - C.today; const due = C.sanctionDays[F.extent] || 0; if (ahead < due) add('warn', 'Late request: movement sanction is due ' + due + ' day' + (due > 1 ? 's' : '') + ' before the move. Sending it now needs the ' + (F.extent === 'inter' ? 'Secretariat' : 'brigade') + '’s agreement as a late request.'); else add('ok', 'Sanction request in time (' + due + ' day' + (due > 1 ? 's' : '') + ' before the move).'); }
+  if (F.isDraft && F.date) { const ahead = C.week.indexOf(F.date) - C.today; const due = C.sanctionDays[F.extent] || 0; if (ahead < due) add('warn', 'Late request: movement sanction is due ' + due + ' day' + (due > 1 ? 's' : '') + ' before the move. Sending it now needs ' + (F.extent === 'inter' ? 'Movement Control' : 'the brigade') + '’s agreement as a late request.'); else add('ok', 'Sanction request in time (' + due + ' day' + (due > 1 ? 's' : '') + ' before the move).'); }
   return out;
 }
 const blocks = list => list.filter(c => c.lvl === 'block');
@@ -120,7 +120,7 @@ renderPlan = (orig => function () {
     let h = '<div class="sopbox"><div class="sb-h"><b>Movement SOP</b><span>Type of movement, sanction, QRF and jammer cover.</span></div>'
       + '<div class="grid2"><div><label>Type of movement</label><select id="sopMov">' + SIM.MOV_TYPES.map(t => '<option ' + (t === D.movType ? 'selected' : '') + '>' + t + '</option>').join('') + '</select></div>'
       + '<div><label>Movement extent</label><select id="sopExt"><option value="intra" ' + (D.extent !== 'inter' ? 'selected' : '') + '>Within the brigade’s area</option><option value="inter" ' + (D.extent === 'inter' ? 'selected' : '') + '>Outside the brigade’s area</option></select></div></div>'
-      + '<p class="tiny muted" style="margin:4px 0 0">' + esc(MOV_NOTE[D.movType]) + ' ' + (D.extent === 'inter' ? (AUTH.role === 'bde' ? 'Saving sends it to the Secretariat for movement sanction.' : 'Sanctioned by the Secretariat when you save.') : 'Sanctioned by the brigade.') + '</p>'
+      + '<p class="tiny muted" style="margin:4px 0 0">' + esc(MOV_NOTE[D.movType]) + ' ' + (D.extent === 'inter' ? (AUTH.role === 'bde' ? 'Saving sends it to Movement Control for movement sanction.' : 'Sanctioned by Movement Control when you save.') : 'Sanctioned by the brigade.') + '</p>'
       + (D.movType === 'Emergency' ? '<label>Priority</label><select id="sopPri">' + EM_PRI.map(p => '<option ' + (p === D.emPriority ? 'selected' : '') + '>' + p + '</option>').join('') + '</select>' : '')
       + '<label class="chk"><input type="checkbox" id="sopQrf" ' + (D.qrf ? 'checked' : '') + '> QRF detailed (3 × S/D Cabin) — no movement without a QRF</label>'
       + '<div class="grid2"><div><label>Date of movement</label><select id="sopDate">' + SIM.SOP_CFG.week.map(d => '<option ' + (d === D.date ? 'selected' : '') + '>' + d + (SIM.SOP_CFG.noMoveDays.includes(d.slice(0, 3)) ? ' (no move)' : '') + '</option>').join('') + '</select></div>'
@@ -157,7 +157,7 @@ renderPlan = (orig => function () {
   if (D.step === 7) {
     const list = sopChecks(sopFacts(D, true)); const sum = $('.summary', f);
     const h = '<div class="sec-title">Movement SOP check</div>' + checksHTML(list) + (blocks(list).length ? '<div class="warn">Fix the items marked ✕ before saving.</div>' : '')
-      + (D.extent === 'inter' && AUTH.role === 'bde' ? '<div class="okmsg">This movement leaves the brigade’s area. Saving sends it to the Secretariat for sanction; it joins the operation once sanctioned.</div>' : '');
+      + (D.extent === 'inter' && AUTH.role === 'bde' ? '<div class="okmsg">This movement leaves the brigade’s area. Saving sends it to Movement Control for sanction; it joins the operation once sanctioned.</div>' : '');
     if (sum) sum.insertAdjacentHTML('afterend', h); else f.insertAdjacentHTML('beforeend', h);
     if (blocks(list).length) $('#plNext').disabled = true; else if (D.route && D.extent === 'inter' && AUTH.role === 'bde') $('#plNext').textContent = 'Send for sanction';
   }
@@ -173,23 +173,23 @@ savePlan = (orig => function () {
   const list = sopChecks(sopFacts(D, true)); if (blocks(list).length) { showToast('Not saved: ' + esc(blocks(list)[0].text), true); return; }
   if (D.extent === 'inter' && AUTH.role === 'bde' && !SANX.approving) {
     const B = BDE(D.brigadeId); S.sanQ.push({ id: 'SR' + (SANSEQ++), D: JSON.parse(JSON.stringify(D)), bid: D.brigadeId, bname: B.name, name: D.name, status: 'pending' }); HOME.built = false;
-    go('#/'); setTimeout(() => showToast('✓ ' + esc(D.name) + ' sent to the Secretariat for movement sanction.'), 300); return;
+    go('#/'); setTimeout(() => showToast('✓ ' + esc(D.name) + ' sent to Movement Control for movement sanction.'), 300); return;
   }
   const before = S.plans.length; SANX.saving = D; try { orig(); } finally { SANX.saving = null; }
-  if (S.plans.length > before) { const P = S.plans[S.plans.length - 1]; P.sanction = { extent: D.extent || 'intra', status: 'approved', by: D.extent === 'inter' || AUTH.role !== 'bde' ? 'Secretariat' : P.brigade.name }; }
+  if (S.plans.length > before) { const P = S.plans[S.plans.length - 1]; P.sanction = { extent: D.extent || 'intra', status: 'approved', by: D.extent === 'inter' || AUTH.role !== 'bde' ? 'Movement Control' : P.brigade.name }; }
 })(savePlan);
 function sanReqHTML(q, sec) {
   const D = q.D; const F = sopFacts(D, true); const list = sopChecks(F);
   return '<div class="sanq-i ' + q.status + '"><div class="sq-h"><b>' + esc(q.name) + '</b><span>' + esc(q.bname) + ' · ' + esc(D.movType) + ' · ' + esc(D.stops[0].name) + ' → ' + esc(D.stops[D.stops.length - 1].name) + ' · ' + km(D.L) + ' km · ' + F.n + ' vehicles · departs ' + hm(D.dep) + '</span></div>'
     + checksHTML(list, true)
-    + (q.status === 'pending' ? (sec ? '<div class="tc-a"><button class="tbtn primary" data-sqok="' + q.id + '">Sanction movement</button><button class="tbtn" data-sqno="' + q.id + '">Not sanctioned</button></div>' : '<div class="small muted">Waiting for the Secretariat.</div>')
-      : '<div class="small"><b>' + (q.status === 'approved' ? 'Sanctioned by the Secretariat' : 'Not sanctioned by the Secretariat') + '</b>' + (q.status === 'approved' && q.planId ? ' · <a href="' + convoyHash(plan(q.planId)) + '">open the convoy</a>' : '') + '</div>') + '</div>';
+    + (q.status === 'pending' ? (sec ? '<div class="tc-a"><button class="tbtn primary" data-sqok="' + q.id + '">Sanction movement</button><button class="tbtn" data-sqno="' + q.id + '">Not sanctioned</button></div>' : '<div class="small muted">Waiting for Movement Control.</div>')
+      : '<div class="small"><b>' + (q.status === 'approved' ? 'Sanctioned by Movement Control' : 'Not sanctioned by Movement Control') + '</b>' + (q.status === 'approved' && q.planId ? ' · <a href="' + convoyHash(plan(q.planId)) + '">open the convoy</a>' : '') + '</div>') + '</div>';
 }
 function renderSanQ(sec, bid) {
   const el = $(sec ? '#sanQh' : '#sanQb'); if (!el) return; const list = S.sanQ.filter(q => sec ? true : q.bid === bid); const pend = list.filter(q => q.status === 'pending');
   if (!list.length) { el.innerHTML = ''; return; }
-  el.innerHTML = '<section class="panel sanq"><div class="ph"><div><h2>Movement sanction' + (pend.length ? ' · ' + pend.length + ' waiting' : '') + '</h2><div class="phint">' + (sec ? 'Movements outside a brigade’s area need your sanction before they join the operation.' : 'Movements outside your area wait for the Secretariat’s sanction.') + '</div></div></div><div class="pb">' + list.slice().reverse().map(q => sanReqHTML(q, sec)).join('') + '</div></section>';
-  $$('[data-sqok]', el).forEach(b => b.onclick = () => { const q = S.sanQ.find(x => x.id === b.dataset.sqok); if (!q) return; const keep = PL.D; PL.D = q.D; SANX.approving = true; const before = S.plans.length; try { savePlan(); } finally { SANX.approving = false; } if (S.plans.length > before) { const P = S.plans[S.plans.length - 1]; P.sanction = { extent: 'inter', status: 'approved', by: 'Secretariat' }; q.status = 'approved'; q.planId = P.id; liveEvent(P.id, 'Secretariat', 'Movement sanctioned: ' + P.name + ' (' + P.brigade.name + ').', { kind: 'brigade', toast: false }); } else PL.D = keep; });
+  el.innerHTML = '<section class="panel sanq"><div class="ph"><div><h2>Movement sanction' + (pend.length ? ' · ' + pend.length + ' waiting' : '') + '</h2><div class="phint">' + (sec ? 'Movements outside a brigade’s area need your sanction before they join the operation.' : 'Movements outside your area wait for Movement Control’s sanction.') + '</div></div></div><div class="pb">' + list.slice().reverse().map(q => sanReqHTML(q, sec)).join('') + '</div></section>';
+  $$('[data-sqok]', el).forEach(b => b.onclick = () => { const q = S.sanQ.find(x => x.id === b.dataset.sqok); if (!q) return; const keep = PL.D; PL.D = q.D; SANX.approving = true; const before = S.plans.length; try { savePlan(); } finally { SANX.approving = false; } if (S.plans.length > before) { const P = S.plans[S.plans.length - 1]; P.sanction = { extent: 'inter', status: 'approved', by: 'Movement Control' }; q.status = 'approved'; q.planId = P.id; liveEvent(P.id, 'Movement Control', 'Movement sanctioned: ' + P.name + ' (' + P.brigade.name + ').', { kind: 'brigade', toast: false }); } else PL.D = keep; });
   $$('[data-sqno]', el).forEach(b => b.onclick = () => { const q = S.sanQ.find(x => x.id === b.dataset.sqno); if (!q) return; q.status = 'rejected'; HOME.built = false; showToast(esc(q.name) + ' not sanctioned. ' + esc(q.bname) + ' can see this on its dashboard.'); renderSanQ(sec, bid); });
 }
 buildHome = (orig => function () { orig(); const k = $('#kpis'); if (k && !$('#sanQh')) k.insertAdjacentHTML('afterend', '<div id="sanQh"></div>'); renderSanQ(true); })(buildHome);
@@ -230,8 +230,8 @@ unitsHTML = (orig => function (P, now) {
 })(unitsHTML);
 releaseHTML = (orig => function (P, now, ready, notBack) {
   const cut = P.movType === 'Emergency' ? Math.min(P.rules.cutoff, P.rules.qrfCutoff) : P.rules.cutoff;
-  if (now > cut && cut !== P.rules.cutoff) return '<div class="act act-wait"><div class="act-t"><b>QRF cut-off passed (' + hm(cut) + ')</b><span>The QRF may not start after its cut-off. ' + esc(P.name) + ' stays at ' + esc(P.from) + '; ask the Secretariat for direction.</span></div></div>';
-  if (now > P.rules.cutoff) return '<div class="act act-wait"><div class="act-t"><b>Cut-off passed (' + hm(P.rules.cutoff) + ')</b><span>No convoy may start after the cut-off. ' + esc(P.name) + ' stays at ' + esc(P.from) + '; ask the Secretariat for direction.</span></div></div>';
+  if (now > cut && cut !== P.rules.cutoff) return '<div class="act act-wait"><div class="act-t"><b>QRF cut-off passed (' + hm(cut) + ')</b><span>The QRF may not start after its cut-off. ' + esc(P.name) + ' stays at ' + esc(P.from) + '; ask Movement Control for direction.</span></div></div>';
+  if (now > P.rules.cutoff) return '<div class="act act-wait"><div class="act-t"><b>Cut-off passed (' + hm(P.rules.cutoff) + ')</b><span>No convoy may start after the cut-off. ' + esc(P.name) + ' stays at ' + esc(P.from) + '; ask Movement Control for direction.</span></div></div>';
   return orig(P, now, ready, notBack);
 })(releaseHTML);
 

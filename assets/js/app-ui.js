@@ -1,7 +1,7 @@
 // MOVCON UI layer: login, dashboards, playback speed, notifications, side panels, BD transport and picket drawing.
 /* ======================================================================
    MOVCON UI layer
-   Login (Secretariat / Brigade), Secretariat operations overview, brigade dashboards,
+   Login (Movement Control / Brigade), Movement Control operations overview, brigade dashboards,
    playback speed, live notifications, route organisation (BD teams · safe points · pickets),
    interval picket placement and military vehicle sprites.
    The simulation engine (GEN, MAPENG, SIM) and the timeline are unchanged; this layer reads them.
@@ -106,7 +106,7 @@ function isDone(pid) { return tOf(pid) >= opWindow(pid).b - 1e-6; }
 /* ---------- auth (demo accounts) ---------- */
 const AUTH = { role: null, bid: null };
 const DEMO_PASS = 'demo123';
-const SEC_USER = 'secretariat';
+const SEC_USER = 'movcon';
 function saveAuth() { try { sessionStorage.setItem('movcon.auth', JSON.stringify(AUTH)); } catch (e) { } }
 function loadAuth() { try { const a = JSON.parse(sessionStorage.getItem('movcon.auth') || 'null'); if (a && (a.role === 'sec' || (a.role === 'bde' && SIM.BRIGADES.some(b => b.id === a.bid)))) { AUTH.role = a.role; AUTH.bid = a.bid || null; } } catch (e) { } }
 const BDE = id => SIM.BRIGADES.find(b => b.id === id);
@@ -114,7 +114,7 @@ const canSee = P => AUTH.role === 'sec' || (AUTH.role === 'bde' && P.brigade.id 
 const myPlans = () => S.plans.filter(canSee);
 const homeHash = () => AUTH.role === 'sec' ? '#/' : AUTH.role === 'bde' ? '#/bde/' + AUTH.bid : '#/login';
 const convoyHash = P => AUTH.role === 'bde' ? '#/brigade/' + P.id : '#/convoy/' + P.id;
-function signIn(role, bid) { AUTH.role = role; AUTH.bid = role === 'bde' ? bid : null; saveAuth(); NOTE.items.forEach(n => n.read = true); NOTE.unread = 0; NOTE.q = []; $('#toasts').innerHTML = ''; go(homeHash()); setTimeout(() => showToast('✓ Signed in as ' + esc(role === 'sec' ? 'Secretariat' : BDE(bid).name) + '. Press <b>Play</b> to start the operation.'), 300); }
+function signIn(role, bid) { AUTH.role = role; AUTH.bid = role === 'bde' ? bid : null; saveAuth(); NOTE.items.forEach(n => n.read = true); NOTE.unread = 0; NOTE.q = []; $('#toasts').innerHTML = ''; go(homeHash()); setTimeout(() => showToast('✓ Signed in as ' + esc(role === 'sec' ? 'Movement Control' : BDE(bid).name) + '. Press <b>Play</b> to start the operation.'), 300); }
 function signOut() { for (const P of S.plans) clk(P.id).playing = false; AUTH.role = null; AUTH.bid = null; saveAuth(); $('#drawer').classList.remove('on'); $('#toasts').innerHTML = ''; NOTE.q = []; go('#/login'); }
 
 /* ---------- safe points: pickets that sit close together on one BD team's stretch form a safe point ---------- */
@@ -174,7 +174,7 @@ function stepKOf(P, e) { const T = TLof(P.id); for (const s of (T.steps[e.ent] |
 function classify(P, e) {
   const B = P.brigade.name; const u = P.units.find(x => x.id === e.ent); const pk = P.pickets.find(x => x.id === e.ent); const via = e.via && e.via !== e.by ? e.via : null;
   const chain = (...a) => a.filter(Boolean);
-  const n = { plan: P.id, bid: P.brigade.id, t: e.t, cat: 'brigade', sev: 'info', prio: 1, title: evText(e), body: '', chain: chain(e.by, 'Secretariat'), x: e.x, y: e.y };
+  const n = { plan: P.id, bid: P.brigade.id, t: e.t, cat: 'brigade', sev: 'info', prio: 1, title: evText(e), body: '', chain: chain(e.by, 'Movement Control'), x: e.x, y: e.y };
   const manual = e.via === 'phone call' || (e.kind === 'update' && e.by === B && S.live.events.includes(e));
   const viaTxt = e.via === 'phone call' ? null : via; const bTxt = e.via === 'phone call' ? B + ' (by phone)' : B;
   if (e.kind === 'update' && (u || pk)) {
@@ -182,18 +182,18 @@ function classify(P, e) {
     if (u && k != null) { const T = ['', u.name + ' deployed', u.name + ' started clearing its area', u.name + ' completed its assigned area', u.name + ': all pickets placed', u.name + ' moving back to base', u.name + ' back at ' + P.brigade.base];
       const B2 = ['', 'Left ' + P.brigade.base + ' for km ' + km(u.a) + '–' + km(u.b) + ' of ' + P.name + '.', 'Route clearance under way on km ' + km(u.a) + ' → ' + km(u.b) + '.', 'Route cleared from km ' + km(u.a) + ' to ' + km(u.b) + '. Pickets for this area are going up.', 'Every picket of this area is on its safe point.', 'Area handed over to the pickets.', 'Team and vehicles accounted for.'];
       if (TLof(P.id).bdx) { T[2] = u.name + ' dropped off — clearing started'; T[5] = u.name + ' picked up by the BD transport'; B2[1] = 'Left ' + P.brigade.base + ' in the BD transport with the other teams.'; B2[2] = 'Dropped at km ' + km(u.a) + '; clearing on foot towards km ' + km(u.b) + '.'; B2[5] = 'Heading back to base. Its pickets stay in position.'; }
-      return Object.assign(n, { cat: 'team', title: (manual ? B + ' update: ' : '') + T[k], body: B2[k] + ' · ' + P.name, prio: manual ? 3 : k === 2 || k === 3 ? 3 : k === 5 ? 1 : 2, sev: k === 3 ? 'good' : 'info', chain: manual ? chain(viaTxt, bTxt, 'Secretariat') : chain(via || u.name, B, 'Secretariat') }); }
+      return Object.assign(n, { cat: 'team', title: (manual ? B + ' update: ' : '') + T[k], body: B2[k] + ' · ' + P.name, prio: manual ? 3 : k === 2 || k === 3 ? 3 : k === 5 ? 1 : 2, sev: k === 3 ? 'good' : 'info', chain: manual ? chain(viaTxt, bTxt, 'Movement Control') : chain(via || u.name, B, 'Movement Control') }); }
     if (pk && k != null) { const sp = spOf(P, pk); const where = sp ? sp.label : 'km ' + km(pk.s); const who = pk.name + ' (' + pkWho(pk) + ')'; const T = ['', who + ' moving out with ' + u0name(P, pk), who + ' dropped off — walking up to the post', who + ' in position at ' + where, who + ' withdrawing', who + ' back and counted'];
-      return Object.assign(n, { cat: 'picket', title: (manual ? B + ' updated picket deployment: ' : '') + T[k], body: (k === 3 ? 'Watching km ' + km(pk.watchA) + '–' + km(pk.watchB) + ' · ' : '') + 'dropped by ' + u0name(P, pk) + ' at km ' + km(pk.s) + ' · ' + P.name, prio: manual ? 3 : k === 3 ? 2 : 1, sev: k === 3 ? 'good' : 'info', chain: manual ? chain(viaTxt, bTxt, 'Secretariat') : chain(via || pk.name, B, 'Secretariat'), x: pk.x, y: pk.y }); }
-    return Object.assign(n, { cat: pk ? 'picket' : 'team', title: evText(e), body: P.name, prio: 1, chain: chain(via, B, 'Secretariat') });
+      return Object.assign(n, { cat: 'picket', title: (manual ? B + ' updated picket deployment: ' : '') + T[k], body: (k === 3 ? 'Watching km ' + km(pk.watchA) + '–' + km(pk.watchB) + ' · ' : '') + 'dropped by ' + u0name(P, pk) + ' at km ' + km(pk.s) + ' · ' + P.name, prio: manual ? 3 : k === 3 ? 2 : 1, sev: k === 3 ? 'good' : 'info', chain: manual ? chain(viaTxt, bTxt, 'Movement Control') : chain(via || pk.name, B, 'Movement Control'), x: pk.x, y: pk.y }); }
+    return Object.assign(n, { cat: pk ? 'picket' : 'team', title: evText(e), body: P.name, prio: 1, chain: chain(via, B, 'Movement Control') });
   }
   switch (e.kind) {
-    case 'progress': return Object.assign(n, { cat: 'team', title: evText(e).replace(/^:\s*/, ''), body: P.name, prio: 0, chain: chain(via, B, 'Secretariat') });
-    case 'routine': return Object.assign(n, { cat: 'picket', title: evText(e), body: P.name, prio: 0, chain: chain(via, B, 'Secretariat') });
-    case 'release': return Object.assign(n, { cat: 'convoy', title: P.name + ' released from ' + P.brigade.base, body: 'Route cleared and pickets in position. Departure ordered by ' + B + '.', prio: 3, sev: 'good', chain: chain(B, P.name, 'Secretariat') });
-    case 'cancel': return Object.assign(n, { cat: 'convoy', title: P.name + ' CANCELLED', body: evText(e), prio: 4, sev: 'red', chain: chain(B, P.name, 'Secretariat') });
+    case 'progress': return Object.assign(n, { cat: 'team', title: evText(e).replace(/^:\s*/, ''), body: P.name, prio: 0, chain: chain(via, B, 'Movement Control') });
+    case 'routine': return Object.assign(n, { cat: 'picket', title: evText(e), body: P.name, prio: 0, chain: chain(via, B, 'Movement Control') });
+    case 'release': return Object.assign(n, { cat: 'convoy', title: P.name + ' released from ' + P.brigade.base, body: 'Route cleared and pickets in position. Departure ordered by ' + B + '.', prio: 3, sev: 'good', chain: chain(B, P.name, 'Movement Control') });
+    case 'cancel': return Object.assign(n, { cat: 'convoy', title: P.name + ' CANCELLED', body: evText(e), prio: 4, sev: 'red', chain: chain(B, P.name, 'Movement Control') });
     case 'toConvoy': return Object.assign(n, { cat: 'brigade', title: B + ' → ' + P.name, body: evText(e).replace(/^To the convoy:\s*/, ''), prio: 2, chain: chain(B, P.name) });
-    case 'convoy': return Object.assign(n, { cat: 'convoy', title: B + ' received a status update from ' + P.name, body: e.by.replace(/ \(.*\)/, '') + ': ' + e.text, prio: 2, chain: chain(P.name, B, 'Secretariat') });
+    case 'convoy': return Object.assign(n, { cat: 'convoy', title: B + ' received a status update from ' + P.name, body: e.by.replace(/ \(.*\)/, '') + ': ' + e.text, prio: 2, chain: chain(P.name, B, 'Movement Control') });
     case 'gps': { const t = e.text; let title = t.replace(' (vehicle GPS)', ''), prio = 1, sev = 'info';
       if (e.cp) { const cp = P.checkpoints.find(c => c.id === e.cp); title = P.name + ' reached ' + (cp ? cp.id + ' ' + cp.name : 'the next checkpoint'); prio = 3; }
       else if (/ left /.test(t)) { title = P.name + ' departed ' + P.from; prio = 3; }
@@ -201,16 +201,16 @@ function classify(P, e) {
       else if (/back at/.test(t)) { title = P.name + ' back at ' + P.from; prio = 3; }
       else if (e.pk) { const pkk = P.pickets.find(x => x.id === e.pk); const sp = pkk && spOf(P, pkk); title = P.name + ' passed ' + (pkk ? pkk.name : 'a picket') + (sp ? ' at ' + sp.label : ''); prio = 1; }
       else if (/received again/.test(t)) prio = 2;
-      return Object.assign(n, { cat: 'convoy', title, body: e.cp || / left |arrived|back at/.test(t) ? 'Vehicle GPS · ' + P.brigade.name : 'Vehicle GPS', prio, sev, chain: chain('Vehicle GPS', B, 'Secretariat') }); }
-    case 'report': return Object.assign(n, { cat: e.level === 'picket' ? 'picket' : e.level === 'convoy' ? 'convoy' : e.level === 'unit' ? 'team' : 'brigade', title: 'Report from ' + (e.by || '').replace(/ \(.*\)/, ''), body: evText(e), prio: e.sev === 'info' ? 2 : 0, chain: chain(e.by.replace(/ \(.*\)/, ''), B, 'Secretariat') });
+      return Object.assign(n, { cat: 'convoy', title, body: e.cp || / left |arrived|back at/.test(t) ? 'Vehicle GPS · ' + P.brigade.name : 'Vehicle GPS', prio, sev, chain: chain('Vehicle GPS', B, 'Movement Control') }); }
+    case 'report': return Object.assign(n, { cat: e.level === 'picket' ? 'picket' : e.level === 'convoy' ? 'convoy' : e.level === 'unit' ? 'team' : 'brigade', title: 'Report from ' + (e.by || '').replace(/ \(.*\)/, ''), body: evText(e), prio: e.sev === 'info' ? 2 : 0, chain: chain(e.by.replace(/ \(.*\)/, ''), B, 'Movement Control') });
     case 'field': return Object.assign(n, { cat: 'team', title: e.by + ' reported to ' + B, body: evText(e).replace(' (sent to the brigade)', '') + ' — waiting for the brigade to confirm.', prio: 3, sev: 'amber', chain: chain(e.by, B) });
-    case 'brigade': return Object.assign(n, { cat: 'brigade', title: B + ' → Secretariat', body: evText(e).replace(/^To the Secretariat:\s*/, ''), prio: 3, chain: chain(B, 'Secretariat') });
-    case 'route': return Object.assign(n, { cat: 'team', title: B + ' updated the route condition', body: evText(e), prio: 2, chain: chain(B, 'Secretariat') });
-    case 'edit': return Object.assign(n, { cat: 'brigade', title: B + ' updated the plan', body: evText(e).replace(/^Updated by the brigade:\s*/, ''), prio: 1, chain: chain(B, 'Secretariat') });
+    case 'brigade': return Object.assign(n, { cat: 'brigade', title: B + ' → Movement Control', body: evText(e).replace(/^To Movement Control:\s*/, ''), prio: 3, chain: chain(B, 'Movement Control') });
+    case 'route': return Object.assign(n, { cat: 'team', title: B + ' updated the route condition', body: evText(e), prio: 2, chain: chain(B, 'Movement Control') });
+    case 'edit': return Object.assign(n, { cat: 'brigade', title: B + ' updated the plan', body: evText(e).replace(/^Updated by the brigade:\s*/, ''), prio: 1, chain: chain(B, 'Movement Control') });
     default: return Object.assign(n, { body: P.name, prio: e.kind === 'live' ? 2 : 1 });
   }
 }
-function alertNote(P, a) { return { plan: P.id, bid: P.brigade.id, t: a.t, cat: 'alert', sev: a.sev === 'red' ? 'red' : a.sev === 'amber' ? 'amber' : 'info', prio: a.sev === 'red' ? 4 : a.sev === 'amber' ? 3 : 1, title: (a.sev === 'red' ? 'ALERT · ' : a.sev === 'amber' ? 'Watch · ' : '') + a.title, body: (a.body || '').slice(0, 180), chain: [isReportLevel(a) ? (a.by || '').replace(/ \(.*\)/, '') : a.src, P.brigade.name, 'Secretariat'], x: a.x, y: a.y, alert: a.id }; }
+function alertNote(P, a) { return { plan: P.id, bid: P.brigade.id, t: a.t, cat: 'alert', sev: a.sev === 'red' ? 'red' : a.sev === 'amber' ? 'amber' : 'info', prio: a.sev === 'red' ? 4 : a.sev === 'amber' ? 3 : 1, title: (a.sev === 'red' ? 'ALERT · ' : a.sev === 'amber' ? 'Watch · ' : '') + a.title, body: (a.body || '').slice(0, 180), chain: [isReportLevel(a) ? (a.by || '').replace(/ \(.*\)/, '') : a.src, P.brigade.name, 'Movement Control'], x: a.x, y: a.y, alert: a.id }; }
 function pushNote(n, quiet) { n.id = 'N' + (NOTE.seq++); n.read = false; NOTE.items.push(n); if (NOTE.items.length > 600) NOTE.items.splice(0, NOTE.items.length - 600); const vis = AUTH.role && S.plans.some(P => P.id === n.plan && canSee(P)); if (vis && n.prio >= 1) NOTE.unread++; if (vis && !quiet && n.prio >= 2) NOTE.q.push(n); }
 function collectNotes(P, a, b, quiet) {
   const T = TLof(P.id); const list = [];
@@ -221,8 +221,8 @@ function collectNotes(P, a, b, quiet) {
   for (const e of list) { if (e.kind === 'report' && e.sev !== 'info') continue; pushNote(classify(P, e), quiet); }
   for (const al of T.alerts) if (al.t > a && al.t <= b) pushNote(alertNote(P, al), quiet);
   for (const al of S.live.alerts.concat(Object.values(S.liveAlerts))) if (al.plan === P.id && !NOTE.liveSeen.has(al) && al.t <= b) { NOTE.liveSeen.add(al); pushNote(alertNote(P, al), quiet); }
-  if (!allClear(a) && allClear(b)) pushNote({ plan: P.id, bid: P.brigade.id, t: b, cat: 'team', sev: 'good', prio: 3, title: 'Route clearance complete · ' + P.name, body: 'All ' + P.units.length + ' BD team areas are cleared, ' + km(P.L) + ' km from ' + P.from + ' to ' + P.to + '.', chain: [P.brigade.name, 'Secretariat'] }, quiet);
-  if (!allPk(a) && allPk(b)) pushNote({ plan: P.id, bid: P.brigade.id, t: b, cat: 'picket', sev: 'good', prio: 3, title: 'All pickets in position · ' + P.name, body: P.pickets.length + ' pickets on ' + planSafePoints(P).length + ' safe points. ' + P.brigade.name + ' can release the convoy.', chain: [P.brigade.name, 'Secretariat'] }, quiet);
+  if (!allClear(a) && allClear(b)) pushNote({ plan: P.id, bid: P.brigade.id, t: b, cat: 'team', sev: 'good', prio: 3, title: 'Route clearance complete · ' + P.name, body: 'All ' + P.units.length + ' BD team areas are cleared, ' + km(P.L) + ' km from ' + P.from + ' to ' + P.to + '.', chain: [P.brigade.name, 'Movement Control'] }, quiet);
+  if (!allPk(a) && allPk(b)) pushNote({ plan: P.id, bid: P.brigade.id, t: b, cat: 'picket', sev: 'good', prio: 3, title: 'All pickets in position · ' + P.name, body: P.pickets.length + ' pickets on ' + planSafePoints(P).length + ' safe points. ' + P.brigade.name + ' can release the convoy.', chain: [P.brigade.name, 'Movement Control'] }, quiet);
 }
 NOTE.init = () => { for (const P of S.plans) NOTE.seen[P.id] = tOf(P.id); for (const e of S.live.events) NOTE.liveSeen.add(e); };
 NOTE.resetPlan = pid => { NOTE.items = NOTE.items.filter(n => n.plan !== pid); NOTE.seen[pid] = tOf(pid); NOTE.q = NOTE.q.filter(n => n.plan !== pid); };
@@ -241,7 +241,7 @@ NOTE.flush = () => {
   const n = NOTE.q.shift(); if (!n) return; NOTE.last = ts; showNoteToast(n);
 };
 function noteIcon(n) { return n.sev === 'red' || n.cat === 'alert' ? UI.alert : n.sev === 'good' ? UI.ok : UI[n.cat] || UI.brigade; }
-function chainHTML(n) { return n.chain && n.chain.length ? n.chain.map((c, i) => i === n.chain.length - 1 && c === 'Secretariat' ? '<em>' + esc(c) + '</em>' : esc(c)).join(' → ') : ''; }
+function chainHTML(n) { return n.chain && n.chain.length ? n.chain.map((c, i) => i === n.chain.length - 1 && c === 'Movement Control' ? '<em>' + esc(c) + '</em>' : esc(c)).join(' → ') : ''; }
 function showNoteToast(n) {
   const box = $('#toasts'); while (box.children.length >= 3) box.firstChild.remove();
   const P = plan(n.plan); const el = document.createElement('div'); el.className = 'tst c-' + n.cat + ' s-' + n.sev; el.setAttribute('role', 'status');
@@ -267,7 +267,7 @@ function renderDrawer() {
 /* ---------- header: breadcrumbs, identity, transport ---------- */
 function renderHeader() {
   const me = $('#whoChip');
-  if (AUTH.role) { const B = AUTH.role === 'bde' ? BDE(AUTH.bid) : null; const sig = AUTH.role + (B ? B.id : ''); if (me.dataset.sig !== sig) { me.dataset.sig = sig; me.innerHTML = '<span class="av">' + (B ? B.callsign.slice(0, 2) : 'SEC') + '</span><span class="nm"><b>' + esc(B ? B.name : 'Secretariat') + '</b><span>' + esc(B ? B.cdr + ' · ' + B.callsign : 'Duty officer · all brigades') + '</span></span><button id="signOut" title="Sign out">Sign out</button>'; $('#signOut').onclick = signOut; } }
+  if (AUTH.role) { const B = AUTH.role === 'bde' ? BDE(AUTH.bid) : null; const sig = AUTH.role + (B ? B.id : ''); if (me.dataset.sig !== sig) { me.dataset.sig = sig; me.innerHTML = '<span class="av">' + (B ? B.callsign.slice(0, 2) : 'MC') + '</span><span class="nm"><b>' + esc(B ? B.name : 'Movement Control') + '</b><span>' + esc(B ? B.cdr + ' · ' + B.callsign : 'Duty officer · all brigades') + '</span></span><button id="signOut" title="Sign out">Sign out</button>'; $('#signOut').onclick = signOut; } }
   else { me.innerHTML = ''; me.dataset.sig = ''; }
   const crumbs = []; const P = ctxPlan() ? plan(ctxPlan()) : null;
   if (AUTH.role === 'sec') { crumbs.push(['#/', 'Operations overview']); if (S.page === 'bdehome') crumbs.push([null, BDE(BH.bid).name]); if (S.page === 'convoy' && P) { crumbs.push(['#/bde/' + P.brigade.id, P.brigade.name]); crumbs.push([null, P.name]); } if (S.page === 'plan') crumbs.push([null, 'Plan a convoy']); }
@@ -304,7 +304,7 @@ function seekTo(frac) { const id = ctxPlan(); if (!id) return; const w = opWindo
 
 loop = function (ts) {
   const dt = Math.min(0.25, (ts - (loop.last || ts)) / 1000); loop.last = ts;
-  let sig = 0; for (const P of S.plans) { const k = clk(P.id); if (k.playing) { const w = opWindow(P.id); k.t = Math.min(w.b, k.t + dt * rate1x(P.id) * S.speed); if (k.t >= w.b) { k.playing = false; if (canSee(P)) pushNote({ plan: P.id, bid: P.brigade.id, t: k.t, cat: 'brigade', sev: 'good', prio: 3, title: P.name + ': operation complete', body: 'All teams and pickets are accounted for. Press Reset to run it again.', chain: [P.brigade.name, 'Secretariat'] }); } } sig += Math.floor(k.t * 4) * (P.id.length + 7); }
+  let sig = 0; for (const P of S.plans) { const k = clk(P.id); if (k.playing) { const w = opWindow(P.id); k.t = Math.min(w.b, k.t + dt * rate1x(P.id) * S.speed); if (k.t >= w.b) { k.playing = false; if (canSee(P)) pushNote({ plan: P.id, bid: P.brigade.id, t: k.t, cat: 'brigade', sev: 'good', prio: 3, title: P.name + ': operation complete', body: 'All teams and pickets are accounted for. Press Reset to run it again.', chain: [P.brigade.name, 'Movement Control'] }); } } sig += Math.floor(k.t * 4) * (P.id.length + 7); }
   NOTE.tick(); if (((loop.n = (loop.n || 0) + 1) % 6) === 0) refitViews();
   if (sig !== lastMin || ts - lastRender > 500) { lastMin = sig; lastRender = ts; render(false); }
   for (const v of Object.values(HOME.views)) v.dirtyO = true; if (HOME.theatre) HOME.theatre.dirtyO = true; if (BH.view) BH.view.dirtyO = true; for (const v of Object.values(BH.views)) v.dirtyO = true;
@@ -315,7 +315,7 @@ loop = function (ts) {
 render = (function (orig) { return function (force) {
   if (S.page === 'login') { renderHeader(); return; }
   orig(force);
-  // the base render only knows Secretariat-wide or single-convoy alarms; scope the alarm chip to what this user may see
+  // the base render only knows Movement Control-wide or single-convoy alarms; scope the alarm chip to what this user may see
   const lvl = ctxLevel(); const pool = ctxPlan() ? [plan(ctxPlan())] : S.page === 'bdehome' ? S.plans.filter(P => P.brigade.id === BH.bid) : myPlans();
   const total = pool.reduce((a, P) => a + unackedRed(P.id, tOf(P.id), lvl).length, 0); const field = ['unit', 'cmd', 'picket'].includes(S.page);
   const chip = $('#alertChip'); chip.classList.toggle('on', total > 0 && !field); chip.innerHTML = total + ' alert' + (total > 1 ? 's' : '') + ' to acknowledge'; document.body.classList.toggle('alarm-edge', total > 0 && !field);
@@ -324,7 +324,7 @@ render = (function (orig) { return function (force) {
   renderHeader(); renderDrawer();
 }; })(render);
 
-/* ---------- convoy cards (shared by the Secretariat and brigade dashboards) ---------- */
+/* ---------- convoy cards (shared by Movement Control and brigade dashboards) ---------- */
 function makeCard(P, views, open) {
   const el = document.createElement('div'); el.className = 'ccard'; el.dataset.id = P.id; el.dataset.bde = P.brigade.id; el.tabIndex = 0;
   el.innerHTML = '<div class="thumb"></div><div class="body"><div class="row1"><div><div class="cbadge">' + esc(P.code) + ' · ' + esc(P.brigade.name.toUpperCase()) + '</div><div class="title">' + esc(P.name) + '</div><div class="ctitle">' + esc(P.title || '') + '</div></div><span class="st"></span></div><div class="desc">' + esc(P.blurb || '') + '</div><div class="cclock"><button class="cplay" aria-label="Play or pause this convoy"></button><b class="num ct"></b><span class="faint small cl2">this convoy\'s clock</span></div><div class="route">' + esc(P.from) + ' → ' + esc(P.to) + ' · ' + km(P.L) + ' km · departs ' + hhmm(P.dep) + ' · ' + P.vehicles.length + ' vehicles</div><div class="calerts"></div><div class="stripbox"></div><div class="foot"><span class="pr"></span><span class="nx num"></span></div></div>';
@@ -379,18 +379,18 @@ function renderFeed(id, bid) {
 function openHowItWorks() {
   const m = $('#modal'); m.innerHTML = '<div class="mbox wide hiw" role="dialog" aria-modal="true"><div class="eyebrow">How the system works</div><h1>From plan to safe arrival</h1><p class="muted">Every convoy follows the same five-phase drill. The simulator runs it on a clock you control from the top bar.</p>'
     + '<div class="flow"><div><i>01</i><b>Plan</b>The brigade draws the route, sets checkpoints, assigns its BD teams to stretches and places pickets.</div><div><i>02</i><b>Clear</b>Each BD team drives out and clears its own stretch of road, km by km.</div><div><i>03</i><b>Secure</b>As an area is cleared, its pickets are dropped at safe points on high ground.</div><div><i>04</i><b>Move</b>With the route cleared and pickets up, the brigade releases the convoy. It moves checkpoint to checkpoint.</div><div><i>05</i><b>Withdraw</b>After arrival the pickets walk down, are collected and counted back at base.</div></div>'
-    + '<dl><dt>Secretariat</dt><dd>Central monitoring room. Sees every brigade, convoy, team and picket, and acknowledges red alerts.</dd><dt>Brigade</dt><dd>Owns its convoys. Plans them, confirms field reports, sets team and picket statuses, releases the convoy and reports to the Secretariat.</dd><dt>BD team</dt><dd>Bomb-disposal / route-clearance team of a brigade (BD Team A–D). Clears one stretch of the route and drops off that stretch\'s pickets.</dd><dt>Safe point (SP)</dt><dd>A secured spot beside the route where one or more pickets sit. Pickets close together on one team\'s stretch form one safe point.</dd><dt>Picket</dt><dd>A small group on high ground watching a stretch of road. Reports to the brigade by wireless phone every 30 minutes.</dd><dt>Checkpoint (CP)</dt><dd>Planned halt on the route. The 1st commander (vehicle 1) keeps moving between checkpoints; the 2nd commander (last vehicle) stays with any damaged vehicle.</dd><dt>Speed</dt><dd>1× runs a complete convoy operation in about ' + TARGET_MIN + ' minutes. Use 2×, 3×, 5×, 10× or 25× to see it faster, and click the timeline bar to jump.</dd></dl>'
+    + '<dl><dt>Movement Control</dt><dd>Central monitoring room. Sees every brigade, convoy, team and picket, and acknowledges red alerts.</dd><dt>Brigade</dt><dd>Owns its convoys. Plans them, confirms field reports, sets team and picket statuses, releases the convoy and reports to Movement Control.</dd><dt>BD team</dt><dd>Bomb-disposal / route-clearance team of a brigade (BD Team A–D). Clears one stretch of the route and drops off that stretch\'s pickets.</dd><dt>Safe point (SP)</dt><dd>A secured spot beside the route where one or more pickets sit. Pickets close together on one team\'s stretch form one safe point.</dd><dt>Picket</dt><dd>A small group on high ground watching a stretch of road. Reports to the brigade by wireless phone every 30 minutes.</dd><dt>Checkpoint (CP)</dt><dd>Planned halt on the route. The 1st commander (vehicle 1) keeps moving between checkpoints; the 2nd commander (last vehicle) stays with any damaged vehicle.</dd><dt>Speed</dt><dd>1× runs a complete convoy operation in about ' + TARGET_MIN + ' minutes. Use 2×, 3×, 5×, 10× or 25× to see it faster, and click the timeline bar to jump.</dd></dl>'
     + '<div class="bigbtns" style="justify-content:flex-end;margin-top:8px"><button class="btn primary" id="hiwOk">Got it</button></div></div>';
   m.classList.add('on'); $('#hiwOk').onclick = () => m.classList.remove('on'); m.onclick = e => { if (e.target === m) m.classList.remove('on'); };
 }
 
-/* ---------- SECRETARIAT: operations overview ---------- */
+/* ---------- MOVEMENT CONTROL: operations overview ---------- */
 S.homeF = { bde: 'all', cat: 'all' };
 buildHome = function () {
   for (const v of Object.values(HOME.views)) v.destroy(); HOME.views = {}; if (HOME.theatre) { HOME.theatre.destroy(); HOME.theatre = null; }
   const root = $('#home');
-  root.innerHTML = '<div class="ops"><div class="ops-head"><div><div class="eyebrow">Secretariat · Movement control centre</div><h1>Operations overview</h1><div class="sub" id="opsSub"></div></div><div class="actions"><button class="btn" id="hiwBtn">' + UI.info + ' How it works</button><button class="btn primary" id="newPlan">' + UI.plus + ' Plan a convoy</button></div></div>'
-    + guideHTML('sec', [['Pick a convoy', 'Each card is one convoy. Press its ▶ to run just that one, or open it for the full picture.'], ['Run the operation', 'Press <b>Play all</b> in the top bar. Choose 1× (≈ ' + TARGET_MIN + ' min per convoy) up to 25×.'], ['Watch the updates', 'BD teams, pickets and convoys report through their brigade. Updates pop up and collect in the live feed.'], ['Act on alerts', 'Red alerts flash until the Secretariat acknowledges them. Open the convoy to see where and why.']])
+  root.innerHTML = '<div class="ops"><div class="ops-head"><div><div class="eyebrow">Movement Control · Operations centre</div><h1>Operations overview</h1><div class="sub" id="opsSub"></div></div><div class="actions"><button class="btn" id="hiwBtn">' + UI.info + ' How it works</button><button class="btn primary" id="newPlan">' + UI.plus + ' Plan a convoy</button></div></div>'
+    + guideHTML('sec', [['Pick a convoy', 'Each card is one convoy. Press its ▶ to run just that one, or open it for the full picture.'], ['Run the operation', 'Press <b>Play all</b> in the top bar. Choose 1× (≈ ' + TARGET_MIN + ' min per convoy) up to 25×.'], ['Watch the updates', 'BD teams, pickets and convoys report through their brigade. Updates pop up and collect in the live feed.'], ['Act on alerts', 'Red alerts flash until Movement Control acknowledges them. Open the convoy to see where and why.']])
     + '<div class="kpis" id="kpis"></div>'
     + '<div class="ops-grid"><section class="panel"><div class="ph"><div><h2>Theatre map · all convoys</h2><div class="phint">Click a convoy on the map to open it</div></div><div class="maplegend"><span><i style="background:#1a73e8"></i>Route</span><span><i style="background:#25432f;border-radius:50%"></i>Convoy</span><span><i style="background:#d93025;border-radius:50%"></i>Alert</span></div></div><div class="theatre" id="theatre"></div></section>' + feedPanelHTML('secFeed', 'Live operations feed') + '</div>'
     + '<div class="sect"><div class="sh"><div><h2>Brigades</h2><p>Each brigade runs its own convoys with its own BD teams and pickets.</p></div></div><div class="bgrid" id="bgrid"></div></div>'
@@ -438,7 +438,7 @@ renderHome = function () {
   $$('#cgroups .cards').forEach(g => { const any = [...g.children].some(c => !c.classList.contains('hide')); g.style.display = any ? '' : 'none'; const h = $('#cgroups h3[data-day="' + CSS.escape(g.dataset.day) + '"]'); if (h) h.style.display = any ? '' : 'none'; }); $('#nores').style.display = shown ? 'none' : '';
   const fh = '<span class="fl">Brigade</span><div class="chips seg"><button data-fb="all" class="' + (S.homeF.bde === 'all' ? 'on' : '') + '">All</button>' + SIM.BRIGADES.map(B => '<button data-fb="' + B.id + '" class="' + (S.homeF.bde === B.id ? 'on' : '') + '">' + esc(B.name) + '</button>').join('') + '</div><span class="sep"></span><span class="fl">Status</span><div class="chips seg">' + cats.map(([k2, l]) => { const n = S.plans.filter(P => (S.homeF.bde === 'all' || P.brigade.id === S.homeF.bde) && (k2 === 'all' || catOf(P) === k2)).length; return '<button data-fc="' + k2 + '" class="' + (S.homeF.cat === k2 ? 'on' : '') + '">' + l + ' · ' + n + '</button>'; }).join('') + '</div><span class="cnt">' + shown + ' of ' + S.plans.length + ' convoys shown</span>';
   const fb = $('#cfbar'); if (fb.dataset.h !== fh) { fb.dataset.h = fh; fb.innerHTML = fh; $$('[data-fb]', fb).forEach(b => b.onclick = () => { S.homeF.bde = b.dataset.fb; renderHome(); }); $$('[data-fc]', fb).forEach(b => b.onclick = () => { S.homeF.cat = b.dataset.fc; renderHome(); }); }
-  $('#secFeedScope').textContent = 'Every update from all ' + SIM.BRIGADES.length + ' brigades, as it reaches the Secretariat';
+  $('#secFeedScope').textContent = 'Every update from all ' + SIM.BRIGADES.length + ' brigades, as it reaches Movement Control';
   renderFeed('secFeed', null);
 };
 
@@ -448,8 +448,8 @@ function buildBdeHome(bid) {
   for (const v of Object.values(BH.views)) v.destroy(); BH.views = {}; if (BH.view) { BH.view.destroy(); BH.view = null; }
   BH.bid = bid; BH.sig = {}; const B = BDE(bid); const own = AUTH.role === 'bde'; const plans = S.plans.filter(P => P.brigade.id === bid);
   const root = $('#bdehome');
-  root.innerHTML = '<div class="ops"><div class="ops-head"><div><div class="eyebrow">' + (own ? 'Brigade dashboard' : 'Secretariat · viewing brigade') + ' · callsign ' + esc(B.callsign) + '</div><h1>' + esc(B.name) + '</h1><div class="sub">' + esc(B.cdr) + ' · HQ ' + esc(B.base) + (B.bases.length > 1 ? ' · forward base ' + esc(B.bases.slice(1).join(', ')) : '') + ' · ' + esc(B.sector) + ' · BD Teams A–D</div></div><div class="actions">' + (own ? '' : '<button class="btn" id="bBack">← Operations overview</button>') + '<button class="btn" id="hiwBtn">' + UI.info + ' How it works</button>' + (own ? '<button class="btn primary" id="newPlan">' + UI.plus + ' Plan a new convoy</button>' : '') + '</div></div>'
-    + (own ? guideHTML('bde', [['Choose a convoy', 'Your brigade runs ' + plans.length + ' convoy' + (plans.length > 1 ? 's' : '') + '. Open one to control it, or plan a new one.'], ['Start the operation', 'Press <b>Play all</b> in the top bar. Your BD teams leave base and start clearing their areas.'], ['Follow your teams', 'Team, picket and convoy updates arrive below and as pop-ups. Confirm field reports inside each convoy.'], ['Release and monitor', 'When the route is cleared and the pickets are up the convoy leaves. Everything you do reaches the Secretariat.']]) : '')
+  root.innerHTML = '<div class="ops"><div class="ops-head"><div><div class="eyebrow">' + (own ? 'Brigade dashboard' : 'Movement Control · viewing brigade') + ' · callsign ' + esc(B.callsign) + '</div><h1>' + esc(B.name) + '</h1><div class="sub">' + esc(B.cdr) + ' · HQ ' + esc(B.base) + (B.bases.length > 1 ? ' · forward base ' + esc(B.bases.slice(1).join(', ')) : '') + ' · ' + esc(B.sector) + ' · BD Teams A–D</div></div><div class="actions">' + (own ? '' : '<button class="btn" id="bBack">← Operations overview</button>') + '<button class="btn" id="hiwBtn">' + UI.info + ' How it works</button>' + (own ? '<button class="btn primary" id="newPlan">' + UI.plus + ' Plan a new convoy</button>' : '') + '</div></div>'
+    + (own ? guideHTML('bde', [['Choose a convoy', 'Your brigade runs ' + plans.length + ' convoy' + (plans.length > 1 ? 's' : '') + '. Open one to control it, or plan a new one.'], ['Start the operation', 'Press <b>Play all</b> in the top bar. Your BD teams leave base and start clearing their areas.'], ['Follow your teams', 'Team, picket and convoy updates arrive below and as pop-ups. Confirm field reports inside each convoy.'], ['Release and monitor', 'When the route is cleared and the pickets are up the convoy leaves. Everything you do reaches Movement Control.']]) : '')
     + '<div class="kpis" id="bKpis"></div>'
     + '<div class="ops-grid"><section class="panel"><div class="ph"><div><h2>Brigade area · convoys, teams and pickets</h2><div class="phint">BD team vehicles, pickets and convoys move as the clock runs. Click a convoy to open it.</div></div></div><div class="theatre" id="bMap"></div></section>' + feedPanelHTML('bFeed', 'Brigade operations feed') + '</div>'
     + '<div class="sect"><div class="sh"><div><h2>' + esc(B.name) + ' convoys</h2><p>' + (own ? 'Open a convoy to release it, confirm reports and update team and picket statuses.' : 'Open a convoy to see the full picture.') + '</p></div></div><div class="cards" id="bCards"></div></div>'
@@ -479,7 +479,7 @@ function renderBdeHome() {
   let ph = ''; for (const P of plans) { const now = tOf(P.id); const sts = P.pickets.map(pk => ({ pk, st: picketStatus(P, pk, now) })); const up = sts.filter(x => x.st.k === 3).length; const sps = planSafePoints(P);
     ph += '<div class="pkrow"><div class="pn"><b>' + esc(P.name) + '</b><span>' + esc(P.date || '') + ' · ' + P.pickets.length + ' pickets · ' + sps.length + ' safe points</span></div><div class="pkchips">' + (sts.length > 60 ? Object.entries(sts.reduce((a, x) => { a[x.st.col] = (a[x.st.col] || 0) + 1; return a; }, {})).map(([c, n]) => '<span class="pkc ' + c + '"><i></i>' + n + '</span>').join('') : sts.map(x => '<span class="pkc ' + x.st.col + '" title="' + esc(x.pk.name + ' · ' + (spOf(P, x.pk) || {}).label + ' · ' + x.st.label) + '"><i></i>' + esc(x.pk.name.replace('Picket ', 'P')) + '</span>').join('')) + '</div><div class="pc"><b>' + up + '</b> of ' + P.pickets.length + ' in position</div></div>'; }
   const pe = $('#bPk'); if (pe.dataset.h !== ph) { pe.dataset.h = ph; pe.innerHTML = ph; }
-  $('#bFeedScope').textContent = own ? 'Your teams, pickets and convoys. The Secretariat sees the same updates.' : 'What ' + B.name + ' reports, as the Secretariat receives it';
+  $('#bFeedScope').textContent = own ? 'Your teams, pickets and convoys. Movement Control sees the same updates.' : 'What ' + B.name + ' reports, as Movement Control receives it';
   renderFeed('bFeed', B.id);
 }
 
@@ -692,7 +692,7 @@ function refitViews() {
     const untouched = Math.abs(v.cx - f.cx) < 1 && Math.abs(v.cy - f.cy) < 1 && Math.abs(v.zoom - f.z) < 1e-3; if (untouched || f.w < 60 || f.h < 60) v.fitBox(...f.box); else { f.w = w; f.h = h; } }
 }
 function thumbLen(V, q) { return Math.max(12, Math.min(22, MILV.lenFor(V, q.x, q.y, false) * 0.6)); }
-// small maps (convoy cards, Secretariat theatre map, brigade overview, login) draw the same live picture as the convoy's own map, just lighter
+// small maps (convoy cards, Movement Control theatre map, brigade overview, login) draw the same live picture as the convoy's own map, just lighter
 drawPlan = (function (orig) { return function (V, P, now, o) {
   o = o || {}; const T = TLof(P.id); if (!o.thumb || !T) return orig(V, P, now, o);
   const g = V.g;
@@ -878,8 +878,8 @@ function buildLogin() {
   const root = $('#login'); if (LG.built && $('.login', root)) { lgStep(null); return; }
   const nP = S.plans.length, nPk = S.plans.reduce((a, P) => a + P.pickets.length, 0);
   root.innerHTML = '<div class="login"><div class="lg-map"></div><div class="lg-shade"></div><div class="lg-grid"></div><div class="lg-cls">UNCLASSIFIED // TRAINING SIMULATOR · SYNTHETIC DATA ONLY</div><div class="lg-inner"><div class="lg-left"><div class="lg-brand">' + EMBLEM + '<div><b>MOVCON</b><span>Convoy Planning &amp; Monitoring System</span></div></div>'
-    + '<h1>Plan, clear, secure and <em>monitor every convoy</em> — from brigade to Secretariat.</h1><p class="lead">A simulator of the full movement-control drill: brigades plan convoys and send BD teams to clear the route, pickets secure safe points on high ground, and the Secretariat watches every brigade in real time.</p>'
-    + '<ol class="lg-flow"><li><div><b>Brigade plans the convoy</b><span>Route, checkpoints, BD team areas, pickets and safe points.</span></div></li><li><div><b>BD teams clear the route</b><span>Each team clears its own stretch and reports progress to its brigade.</span></div></li><li><div><b>Pickets secure safe points</b><span>Placed on high ground as each stretch is cleared; they report every 30 min.</span></div></li><li><div><b>Convoy moves, Secretariat monitors</b><span>Released when the route is safe. Every update reaches the Secretariat.</span></div></li></ol>'
+    + '<h1>Plan, clear, secure and <em>monitor every convoy</em> — from brigade to Movement Control.</h1><p class="lead">A simulator of the full movement-control drill: brigades plan convoys and send BD teams to clear the route, pickets secure safe points on high ground, and Movement Control watches every brigade in real time.</p>'
+    + '<ol class="lg-flow"><li><div><b>Brigade plans the convoy</b><span>Route, checkpoints, BD team areas, pickets and safe points.</span></div></li><li><div><b>BD teams clear the route</b><span>Each team clears its own stretch and reports progress to its brigade.</span></div></li><li><div><b>Pickets secure safe points</b><span>Placed on high ground as each stretch is cleared; they report every 30 min.</span></div></li><li><div><b>Convoy moves, Movement Control monitors</b><span>Released when the route is safe. Every update reaches Movement Control.</span></div></li></ol>'
     + '<div class="lg-stats"><div><b>' + SIM.BRIGADES.length + '</b><span>Brigades</span></div><div><b>' + nP + '</b><span>Demo convoys</span></div><div><b>' + SIM.BRIGADES.length * 4 + '</b><span>BD teams</span></div><div><b>' + nPk + '</b><span>Pickets</span></div></div></div>'
     + '<div class="lg-card" id="lgCard"></div></div><div class="lg-foot">ALL NAMES, PLACES, UNITS AND EVENTS ARE SYNTHETIC · FOR TRAINING AND DEMONSTRATION</div></div>';
   if (LG.view) LG.view.destroy(); const mv = new MAPENG.MapView($('.lg-map', root), { interactive: false, controls: false, style: 'satellite' }); LG.view = mv; mv.alwaysOver = true;
@@ -889,19 +889,19 @@ function buildLogin() {
 function lgStep(role) {
   LG.role = role; const card = $('#lgCard');
   if (!role) { card.innerHTML = '<h2>Sign in</h2><div class="lg-sub">Choose who you are signing in as.</div>'
-      + '<button class="role-opt" data-role="sec"><span class="ri">' + UI.sec + '</span><span><b>Secretariat</b><span>Central monitoring room. See all brigades, all convoys, every team and picket, and acknowledge alerts.</span></span><span class="go">→</span></button>'
-      + '<button class="role-opt" data-role="bde"><span class="ri">' + UI.bde + '</span><span><b>Brigade</b><span>Plan and run your brigade\'s convoys. Manage your BD teams, pickets and safe points, and report to the Secretariat.</span></span><span class="go">→</span></button>'
+      + '<button class="role-opt" data-role="sec"><span class="ri">' + UI.sec + '</span><span><b>Movement Control</b><span>Central monitoring room. See all brigades, all convoys, every team and picket, and acknowledge alerts.</span></span><span class="go">→</span></button>'
+      + '<button class="role-opt" data-role="bde"><span class="ri">' + UI.bde + '</span><span><b>Brigade</b><span>Plan and run your brigade\'s convoys. Manage your BD teams, pickets and safe points, and report to Movement Control.</span></span><span class="go">→</span></button>'
       + '<div class="lg-note">Demo system: every account uses the password <b style="color:var(--brass2);font-family:var(--mono)">' + DEMO_PASS + '</b>. Nothing you do leaves this browser.</div>';
     $$('[data-role]', card).forEach(b => b.onclick = () => lgStep(b.dataset.role)); return; }
   const isB = role === 'bde'; const B = BDE(LG.bid);
-  card.innerHTML = '<button class="lg-back" id="lgBack">← Back</button><h2>' + (isB ? 'Brigade sign-in' : 'Secretariat sign-in') + '</h2><div class="lg-sub">' + (isB ? 'Select your brigade. Each brigade sees only its own convoys, teams and pickets.' : 'Access to the operations overview of all brigades.') + '</div>'
+  card.innerHTML = '<button class="lg-back" id="lgBack">← Back</button><h2>' + (isB ? 'Brigade sign-in' : 'Movement Control sign-in') + '</h2><div class="lg-sub">' + (isB ? 'Select your brigade. Each brigade sees only its own convoys, teams and pickets.' : 'Access to the operations overview of all brigades.') + '</div>'
     + (isB ? '<div class="bpick">' + SIM.BRIGADES.map(b => { const n = S.plans.filter(P => P.brigade.id === b.id).length; return '<button class="bopt' + (b.id === LG.bid ? ' on' : '') + '" data-bid="' + b.id + '"><b>' + esc(b.name) + '<em>' + esc(b.callsign) + '</em></b><span>' + esc(b.cdr) + '<br>' + esc(b.bases.join(' · ')) + '<br>' + n + ' convoy' + (n > 1 ? 's' : '') + ' · 4 BD teams</span></button>'; }).join('') + '</div>' : '')
     + '<form id="lgForm" autocomplete="off"><label class="lg-field"><span>Username</span><input id="lgUser" value="' + (isB ? B.user : SEC_USER) + '" spellcheck="false"></label><label class="lg-field"><span>Password</span><input id="lgPass" type="password" value="' + DEMO_PASS + '"></label>'
     + '<div class="lg-demo">Demo credentials are filled in: <b>' + (isB ? B.user : SEC_USER) + '</b> / <b>' + DEMO_PASS + '</b></div><div class="lg-err" id="lgErr"></div><button class="lg-go" type="submit">Sign in' + (isB ? ' to ' + esc(B.name) : '') + '</button></form>';
   $('#lgBack').onclick = () => lgStep(null);
   $$('[data-bid]', card).forEach(b => b.onclick = () => { LG.bid = b.dataset.bid; lgStep('bde'); });
-  $('#lgForm').onsubmit = e => { e.preventDefault(); const u = $('#lgUser').value.trim().toLowerCase(), p = $('#lgPass').value; const want = isB ? BDE(LG.bid).user : SEC_USER; const err = $('#lgErr');
-    if (u !== want || p !== DEMO_PASS) { err.textContent = u !== want ? 'Unknown username for ' + (isB ? BDE(LG.bid).name : 'the Secretariat') + '. Use “' + want + '”.' : 'Wrong password. The demo password is ' + DEMO_PASS + '.'; err.classList.add('on'); return; }
+  $('#lgForm').onsubmit = e => { e.preventDefault(); const u = $('#lgUser').value.trim().toLowerCase().replace(/^secretariat$/, SEC_USER), p = $('#lgPass').value; const want = isB ? BDE(LG.bid).user : SEC_USER; const err = $('#lgErr');
+    if (u !== want || p !== DEMO_PASS) { err.textContent = u !== want ? 'Unknown username for ' + (isB ? BDE(LG.bid).name : 'Movement Control') + '. Use “' + want + '”.' : 'Wrong password. The demo password is ' + DEMO_PASS + '.'; err.classList.add('on'); return; }
     signIn(role, LG.bid); };
   setTimeout(() => { const f = $('#lgPass'); if (f) f.focus(); }, 50);
 }

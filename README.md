@@ -1,6 +1,6 @@
 # MOVCON — Convoy Planning & Monitoring (simulator)
 
-A browser-based training simulator for planning and monitoring military convoys. Brigades plan convoys, send their BD (bomb-disposal / route-clearance) teams to clear the route, post pickets at safe points, release the convoy and report to a central Secretariat, which monitors every brigade in real time.
+A browser-based training simulator for planning and monitoring military convoys. Brigades plan convoys, send their BD (bomb-disposal / route-clearance) teams to clear the route, post pickets at safe points, release the convoy and report to a central Movement Control, which monitors every brigade in real time.
 
 > **Synthetic data only.** Every place, unit, person and event is invented. There is no backend: the whole simulation runs in the browser.
 
@@ -65,7 +65,7 @@ python -m http.server  # then open http://localhost:8000
 
 | Role | Username | Password | Sees |
 |---|---|---|---|
-| Secretariat | `secretariat` | `demo123` | All brigades, all convoys, every team and picket |
+| Movement Control | `movcon` | `demo123` | All brigades, all convoys, every team and picket |
 | Brigade A (FALCON) | `bde.a` | `demo123` | Brigade A only |
 | Brigade B (HAWK) | `bde.b` | `demo123` | Brigade B only |
 | Brigade C (OWL) | `bde.c` | `demo123` | Brigade C only |
@@ -77,14 +77,14 @@ The login screen fills in these credentials for you.
 
 ## How to use it
 
-1. **Sign in** as the Secretariat or as a brigade.
+1. **Sign in** as Movement Control or as a brigade.
 2. Press **Play** in the top bar. At **1×**, a full convoy operation takes about **17 minutes**. Use **2×, 3×, 5×, 10× or 25×** to run it faster, click the timeline bar to jump to a moment, or press the **space bar** to play and pause.
 3. Watch it unfold on the map and in the live feed:
    - **BD transport:** all BD teams leave the base together. The transport drives along the route and drops each team at the start of its area.
    - **Clearance:** each team clears its stretch on foot. When it reaches a picket post, it drops that **soldier** off at the road, and the soldier walks up to the post.
    - **Release:** when the route is cleared and the pickets are in position, the brigade releases the convoy, which moves from checkpoint to checkpoint.
    - **Return:** the transport collects every team on the way back. The pickets stay in place until the convoy has passed, and are then collected.
-4. **Brigade users** confirm field reports, mark team and picket steps, release the convoy and send updates to the Secretariat. **Secretariat users** monitor every brigade and acknowledge red alerts.
+4. **Brigade users** confirm field reports, mark team and picket steps, release the convoy and send updates to Movement Control. **Movement Control users** monitor every brigade and acknowledge red alerts.
 5. **Plan a new convoy** from a dashboard. You set the route, checkpoints, BD team areas and how the teams travel. Pickets can be placed automatically every 100 m, 200 m, 500 m, 1 km and so on, and you choose the soldier for each post. Then you set the movement type, the vehicles and jammers, and the alert rules and SOP times.
 6. **Movement SOP.** The planner checks every convoy against the movement SOP before it can be saved:
    - at least 3 vehicles, and a QRF (3 × S/D Cabin)
@@ -98,9 +98,9 @@ The login screen fills in these credentials for you.
    - no movement on Fridays, one WRD a week, rearward movements on one day a week
    - for a rearward move: a police patrol, and seats for the leave party
 
-   Movements outside a brigade's area go to the Secretariat for **movement sanction** and join the operation once sanctioned. Both dashboards show movement statistics per day against jammer, EAP-vehicle and dog holdings.
+   Movements outside a brigade's area go to Movement Control for **movement sanction** and join the operation once sanctioned. Both dashboards show movement statistics per day against jammer, EAP-vehicle and dog holdings.
 
-   **Demo convoys, one per case.** C1 runs to plan. C2, C6, C10 and C12 are cancelled. C3 is the WRD (3 packets) and C10 the rearward move (police patrol, leave party). C2 and C6 were sanctioned by the Secretariat. C9 shows overtaking and C11 a drop-off on the move. C13 has 18 vehicles in 2 packets with an MP-300. In C14 the BD clearance runs past 10:30. C15 is held past the cut-off and postponed. C16 is not closed by 16:00. C17 is an emergency medevac on a Friday. The sanction queue starts with one request waiting (Convoy 18) and one not sanctioned (Convoy 19).
+   **Demo convoys, one per case.** C1 runs to plan. C2, C6, C10 and C12 are cancelled. C3 is the WRD (3 packets) and C10 the rearward move (police patrol, leave party). C2 and C6 were sanctioned by Movement Control. C9 shows overtaking and C11 a drop-off on the move. C13 has 18 vehicles in 2 packets with an MP-300. In C14 the BD clearance runs past 10:30. C15 is held past the cut-off and postponed. C16 is not closed by 16:00. C17 is an emergency medevac on a Friday. The sanction queue starts with one request waiting (Convoy 18) and one not sanctioned (Convoy 19).
 
    The SOP figures live in `SOP_CFG` and `DEFAULT_RULES` at the top of `assets/js/sim.js`. The sanction deadlines and holdings there are placeholders: set them to your own figures.
 

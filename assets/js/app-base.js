@@ -22,7 +22,7 @@ function eventsOf(pid, now) { const T = TLof(pid); const a = T.events.filter(e =
 function isClosed(a, now) { const lc = S.live.closes[a.id]; if (lc && lc.t <= now) return lc; if (a.closedAt != null && a.closedAt <= now) return { t: a.closedAt, text: a.closeText }; return null; }
 function alertsOf(pid, now) { const T = TLof(pid); const a = T.alerts.filter(x => x.t <= now); const b = S.live.alerts.filter(x => x.plan === pid && x.t <= now); const c = Object.values(S.liveAlerts).filter(x => x.plan === pid && x.t <= now); return a.concat(b, c).sort((x, y) => y.t - x.t); }
 function openAlerts(pid, now) { return alertsOf(pid, now).filter(a => !isClosed(a, now)); }
-// Acknowledgements are kept per level: the brigade and the Secretariat each acknowledge for themselves.
+// Acknowledgements are kept per level: the brigade and Movement Control each acknowledge for themselves.
 function ackOf(a, lvl) { const k = S.acks[a.id]; return k && k[lvl]; }
 function needsAck(a, lvl) { lvl = lvl || 'sec'; if (a.sev !== 'red') return false; if (lvl === 'bde' && a.level === 'brigade') return false; return !ackOf(a, lvl); }
 function unackedRed(pid, now, lvl) { return alertsOf(pid, now).filter(a => needsAck(a, lvl)); }
@@ -111,9 +111,9 @@ function maybeCancel(pid, cat, sev) {
 function showToast(text, bad) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.innerHTML = text; t.classList.toggle('bad', !!bad); t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 2600); }
 // The brigade releases the convoy by hand: the convoy's movement is recomputed from that moment.
 function releaseConvoy(pid) { const P = plan(pid); const t = tOf(pid) + 1; S.release[pid] = t; S.TL[pid] = SIM.buildTimeline(P, 0, t, S.cancel[pid]); showToast('✓ ' + esc(P.name) + ' released. The convoy screen shows it now.'); render(true); }
-function liveEvent(pid, by, text, o) { const e = Object.assign({ id: 'L' + (S.live.events.length + 1), plan: pid, t: tOf(pid), by, text, sev: 'info', kind: 'live' }, o || {}); S.live.events.push(e); if (o && o.toast !== false && ['live', 'convoy', 'progress', 'toConvoy', 'brigade'].includes(e.kind)) showToast('✓ Sent at ' + hhmm(e.t) + '. ' + (e.kind === 'toConvoy' ? 'The convoy can see it.' : e.kind === 'brigade' ? 'The Secretariat can see it.' : 'The brigade and the Secretariat can see it.')); return e; }
+function liveEvent(pid, by, text, o) { const e = Object.assign({ id: 'L' + (S.live.events.length + 1), plan: pid, t: tOf(pid), by, text, sev: 'info', kind: 'live' }, o || {}); S.live.events.push(e); if (o && o.toast !== false && ['live', 'convoy', 'progress', 'toConvoy', 'brigade'].includes(e.kind)) showToast('✓ Sent at ' + hhmm(e.t) + '. ' + (e.kind === 'toConvoy' ? 'The convoy can see it.' : e.kind === 'brigade' ? 'Movement Control can see it.' : 'The brigade and Movement Control can see it.')); return e; }
 function liveStep(pid, ent, k, text, by) { const key = pid + ':' + ent; (S.live.steps[key] = S.live.steps[key] || []).push({ t: tOf(pid), k }); liveEvent(pid, by, text, { ent }); }
-function liveProblem(pid, who, cat, note, where, sev) { sev = sev || 'red'; maybeCancel(pid, cat, sev); const id = 'LA' + (S.live.alerts.length + 1) + ':' + pid; const a = Object.assign({ id, plan: pid, t: tOf(pid), sev, src: who.level === 'unit' ? 'BD team report' : who.level === 'convoy' ? 'Convoy report' : who.level === 'picket' ? 'Picket report' : 'Brigade report', level: who.level, unit: who.level === 'unit' ? who.id : null, cat, title: cat, body: (where.label ? where.label + ': ' : '') + (note || cat), by: who.name, live: true }, where); S.live.alerts.push(a); showToast('✓ Sent at ' + hhmm(a.t) + '. ' + (who.level === 'brigade' ? 'The Secretariat can see it.' : 'The brigade and the Secretariat can see it.')); liveEvent(pid, who.name, (who.level === 'brigade' ? 'To the Secretariat: ' : sev === 'red' ? 'Problem reported: ' : '') + (sev === 'red' || who.level === 'brigade' ? cat + ' — ' : '') + a.body, { kind: 'report', sev, alert: id, ent: where.ent, level: who.level }); if (who.level === 'brigade') { S.acks[id] = { plan: pid, bde: { t: tOf(pid) } }; } return a; }
+function liveProblem(pid, who, cat, note, where, sev) { sev = sev || 'red'; maybeCancel(pid, cat, sev); const id = 'LA' + (S.live.alerts.length + 1) + ':' + pid; const a = Object.assign({ id, plan: pid, t: tOf(pid), sev, src: who.level === 'unit' ? 'BD team report' : who.level === 'convoy' ? 'Convoy report' : who.level === 'picket' ? 'Picket report' : 'Brigade report', level: who.level, unit: who.level === 'unit' ? who.id : null, cat, title: cat, body: (where.label ? where.label + ': ' : '') + (note || cat), by: who.name, live: true }, where); S.live.alerts.push(a); showToast('✓ Sent at ' + hhmm(a.t) + '. ' + (who.level === 'brigade' ? 'Movement Control can see it.' : 'The brigade and Movement Control can see it.')); liveEvent(pid, who.name, (who.level === 'brigade' ? 'To Movement Control: ' : sev === 'red' ? 'Problem reported: ' : '') + (sev === 'red' || who.level === 'brigade' ? cat + ' — ' : '') + a.body, { kind: 'report', sev, alert: id, ent: where.ent, level: who.level }); if (who.level === 'brigade') { S.acks[id] = { plan: pid, bde: { t: tOf(pid) } }; } return a; }
 function liveProgress(pid, uid, s, by) { const key = pid + ':' + uid; (S.live.progress[key] = S.live.progress[key] || []).push({ t: tOf(pid), s }); liveEvent(pid, by, by + ': cleared up to km ' + km(s) + ' (entered by the unit)', { ent: uid, kind: 'progress' }); }
 function liveClose(aid, text, by, pid) { S.live.closes[aid] = { plan: pid, t: tOf(pid), text: (text || 'Problem solved') + (by ? ' — closed by ' + by : '') }; }
 
@@ -257,9 +257,9 @@ const PROBLEMS = [['Suspicious people', 'people'], ['Suspicious object', 'box'],
 const evText = e => (e.by && e.text.startsWith(e.by) ? e.text.slice(e.by.length).replace(/^[:\s]+/, '') : e.text);
 function legendHTML(extra) { return '<div class="r">' + IC.chev('#1d3f6e') + 'Convoy (1st and 2nd commander dark)</div><div class="r">' + IC.sq('#7e57c2') + 'BD team vehicle (GPS)</div><div class="r"><span style="display:inline-block;width:20px;height:10px;background:#7e57c2;opacity:.55"></span>BD team area: dark = cleared</div><div class="r">' + UI.person('#188038') + 'Picket: one soldier at the post</div><div class="r">' + UI.person('#6f7a72', true) + 'Planned post, soldier not dropped off yet</div><div class="r">' + IC.dotc('#0f9d9a') + 'Picket team vehicle (GPS)</div><div class="r">' + IC.dotc('#d93025') + 'Reported problem</div><div class="r"><span style="display:inline-block;width:20px;height:6px;background:#1a73e8;border-radius:3px"></span>Route (dashed = off-road)</div>' + (extra || ''); }
 function bbox(pts) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } return [x0, y0, x1, y1]; }
-const LVLNAME = { sec: 'Secretariat', bde: 'Brigade' };
+const LVLNAME = { sec: 'Movement Control', bde: 'Brigade' };
 
-/* ---------- HOME (Secretariat) ---------- */
+/* ---------- HOME (Movement Control) ---------- */
 const HOME = { built: false, views: {} };
 function buildHome() {
   const root = $('#home'); root.innerHTML = '<div class="wrap"><div class="home-head"><div><h1>Convoys</h1><div class="muted" id="homeSum"></div></div></div><div class="cards" id="cards"></div></div>';
@@ -297,14 +297,14 @@ function renderHome() {
   $('#homeSum').textContent = S.plans.length + ' planned · ' + moving + ' on the road · ' + done + ' arrived' + (attn ? ' · ' + attn + ' need' + (attn > 1 ? '' : 's') + ' attention' : '');
 }
 
-/* ---------- CONVOY PAGE (Secretariat) and BRIGADE DASHBOARD share this view ---------- */
+/* ---------- CONVOY PAGE (Movement Control) and BRIGADE DASHBOARD share this view ---------- */
 const CV = { view: null, id: null, level: 'sec' };
 function buildConvoy(id, level) {
   const P = plan(id); if (!P) return go('#/');
   if (CV.view) CV.view.destroy(); CV.level = level; CV.exp = {};
   const bde = level === 'bde';
   const head = bde
-    ? '<button class="back" id="cvBack">' + IC.back + ' ' + esc(P.brigade.name) + ' overview</button><div class="titlerow"><div><div class="eyebrow">' + esc(P.brigade.name) + ' · Convoy control</div><h1 data-live="name">' + esc(P.name) + '</h1><div class="ctitle"><span data-live="title">' + esc(P.title || '') + '</span> · ' + esc(P.date || 'today') + '</div><div class="muted small">' + esc(P.code) + ' · ' + esc(P.from) + ' → ' + esc(P.to) + ' · ' + km(P.L) + ' km · ' + esc(P.cargo) + '</div></div><span id="cvStatus"></span></div><div class="bigbtns" style="margin-top:10px"><button class="tbtn primary" id="bdeSend">Send update to the Secretariat</button><button class="tbtn" id="bdeMsg">Message the convoy</button></div><div id="relBox"></div>'
+    ? '<button class="back" id="cvBack">' + IC.back + ' ' + esc(P.brigade.name) + ' overview</button><div class="titlerow"><div><div class="eyebrow">' + esc(P.brigade.name) + ' · Convoy control</div><h1 data-live="name">' + esc(P.name) + '</h1><div class="ctitle"><span data-live="title">' + esc(P.title || '') + '</span> · ' + esc(P.date || 'today') + '</div><div class="muted small">' + esc(P.code) + ' · ' + esc(P.from) + ' → ' + esc(P.to) + ' · ' + km(P.L) + ' km · ' + esc(P.cargo) + '</div></div><span id="cvStatus"></span></div><div class="bigbtns" style="margin-top:10px"><button class="tbtn primary" id="bdeSend">Send update to Movement Control</button><button class="tbtn" id="bdeMsg">Message the convoy</button></div><div id="relBox"></div>'
     : '<button class="back" id="cvBack">' + IC.back + ' All convoys</button><div class="titlerow"><div><h1 data-live="name">' + esc(P.name) + '</h1><div class="ctitle"><span data-live="title">' + esc(P.title || '') + '</span>' + (P.date ? ' · ' + esc(P.date) : '') + '</div><div class="muted small">' + esc(P.code) + ' · ' + esc(P.brigade.name) + ' · ' + esc(P.from) + ' → ' + esc(P.to) + ' · ' + km(P.L) + ' km · ' + esc(P.cargo) + '</div></div><span id="cvStatus"></span></div>' + '<div class="desc" style="margin-top:6px" data-live="blurb">' + esc(P.blurb || '') + '</div>';
   const tabs = bde ? [['units', 'Route & teams'], ['pickets', 'Pickets'], ['now', 'Convoy'], ['vehicles', 'Vehicles'], ['people', 'People'], ['edit', 'Update'], ['log', 'Log']] : [['now', 'Now'], ['units', 'Route & teams'], ['pickets', 'Pickets'], ['vehicles', 'Vehicles'], ['people', 'People'], ['log', 'Log']];
   S.tab = tabs[0][0];
@@ -322,7 +322,7 @@ function buildConvoy(id, level) {
 function focusOn(x, y, z) { const v = CV.view; if (!v) return; if (v.mode === '3d') { v.cam.tx = x; v.cam.ty = y; v.cam.dist = Math.min(v.cam.dist, 5000); } else v.setView(x, y, Math.max(v.zoom, z || 5.5)); }
 function chainLine(a) { // who has seen what, along the reporting chain
   const parts = []; if (isReportLevel(a) && a.level !== 'brigade') parts.push('From ' + esc(a.by)); else if (a.level === 'brigade') parts.push('From ' + esc(a.by)); else parts.push(esc(a.src));
-  if (a.sev === 'red') { if (a.level !== 'brigade') { const b = ackOf(a, 'bde'); parts.push(b ? 'Brigade saw it ' + hhmm(b.t) : 'Brigade has not acknowledged yet'); } const s = ackOf(a, 'sec'); parts.push(s ? 'Secretariat saw it ' + hhmm(s.t) : 'Secretariat has not acknowledged yet'); }
+  if (a.sev === 'red') { if (a.level !== 'brigade') { const b = ackOf(a, 'bde'); parts.push(b ? 'Brigade saw it ' + hhmm(b.t) : 'Brigade has not acknowledged yet'); } const s = ackOf(a, 'sec'); parts.push(s ? 'Movement Control saw it ' + hhmm(s.t) : 'Movement Control has not acknowledged yet'); }
   return parts.join(' · ');
 }
 function alertCard(a, now, lvl) {
@@ -353,7 +353,7 @@ function renderConvoy(force) {
   let h = '';
   if (S.tab === 'now') h = convoyNowHTML(P, now, c);
   else if (S.tab === 'units') h = unitsHTML(P, now);
-  else if (S.tab === 'pickets') h = picketsTabHTML(P, now); else if (false) h = '<p class="small muted" style="margin-top:0">' + (CV.level === 'bde' ? 'Pickets report to you by wireless phone. <b>You update each picket\'s status</b>; every screen shows it. Problem reports reach the Secretariat at once.' : 'Pickets report to ' + esc(P.brigade.name) + ' by wireless phone. Every picket status is set by the brigade. Problem reports reach you at once.') + '</p><ul class="list">' + P.pickets.map(pk => picketItem(P, pk, now)).join('') + '</ul>';
+  else if (S.tab === 'pickets') h = picketsTabHTML(P, now); else if (false) h = '<p class="small muted" style="margin-top:0">' + (CV.level === 'bde' ? 'Pickets report to you by wireless phone. <b>You update each picket\'s status</b>; every screen shows it. Problem reports reach Movement Control at once.' : 'Pickets report to ' + esc(P.brigade.name) + ' by wireless phone. Every picket status is set by the brigade. Problem reports reach you at once.') + '</p><ul class="list">' + P.pickets.map(pk => picketItem(P, pk, now)).join('') + '</ul>';
   else if (S.tab === 'vehicles') h = vehiclesHTML(P, now, c);
   else if (S.tab === 'people') h = peopleHTML(P, now);
   else if (S.tab === 'edit') h = editHTML(P, now, c);
@@ -438,12 +438,12 @@ function logItems(P, now) {
 }
 function openBrigadeUpdate(P) {
   const m = $('#modal'); let sev = 'info';
-  m.innerHTML = '<div class="mbox" role="dialog" aria-modal="true"><h1 style="font-size:20px">Update for the Secretariat</h1><p class="muted">Everything the BD teams, pickets and convoy report already reaches the Secretariat. Use this for your own updates and decisions.</p><div class="mode" style="display:flex;gap:8px;margin:10px 0"><button class="bb light on" data-sev="info">Information</button><button class="bb light" data-sev="red">Needs attention</button></div><textarea id="bnote" placeholder="For example: BD team 3 still working near km 18; convoy to wait at CP1"></textarea><div class="bigbtns" style="margin-top:14px;justify-content:space-between"><button class="bb light" id="bcancel">Cancel</button><button class="bb next" id="bsend">Send</button></div></div>';
+  m.innerHTML = '<div class="mbox" role="dialog" aria-modal="true"><h1 style="font-size:20px">Update for Movement Control</h1><p class="muted">Everything the BD teams, pickets and convoy report already reaches Movement Control. Use this for your own updates and decisions.</p><div class="mode" style="display:flex;gap:8px;margin:10px 0"><button class="bb light on" data-sev="info">Information</button><button class="bb light" data-sev="red">Needs attention</button></div><textarea id="bnote" placeholder="For example: BD team 3 still working near km 18; convoy to wait at CP1"></textarea><div class="bigbtns" style="margin-top:14px;justify-content:space-between"><button class="bb light" id="bcancel">Cancel</button><button class="bb next" id="bsend">Send</button></div></div>';
   m.classList.add('on');
   $$('[data-sev]', m).forEach(b => b.onclick = () => { sev = b.dataset.sev; $$('[data-sev]', m).forEach(x => { x.classList.toggle('on', x === b); x.style.outline = x === b ? '3px solid ' + (sev === 'red' ? 'var(--red)' : 'var(--navy)') : ''; }); });
   $('[data-sev="info"]', m).style.outline = '3px solid var(--navy)';
   $('#bcancel').onclick = () => m.classList.remove('on');
-  $('#bsend').onclick = () => { const t = $('#bnote').value.trim(); if (!t) { $('#bnote').focus(); return; } const who = { name: P.brigade.name, id: P.brigade.id, level: 'brigade' }; if (sev === 'red') liveProblem(P.id, who, 'Brigade update', t, { ent: 'brigade' }); else liveEvent(P.id, P.brigade.name, 'To the Secretariat: ' + t, { kind: 'brigade' }); m.classList.remove('on'); render(true); };
+  $('#bsend').onclick = () => { const t = $('#bnote').value.trim(); if (!t) { $('#bnote').focus(); return; } const who = { name: P.brigade.name, id: P.brigade.id, level: 'brigade' }; if (sev === 'red') liveProblem(P.id, who, 'Brigade update', t, { ent: 'brigade' }); else liveEvent(P.id, P.brigade.name, 'To Movement Control: ' + t, { kind: 'brigade' }); m.classList.remove('on'); render(true); };
 }
 
 /* ---------- UNIT DASHBOARD (simple) ---------- */
@@ -462,7 +462,7 @@ function renderUnit(force) {
   const P = plan(UV.pid); const u = P.units.find(x => x.id === UV.uid); const now = tOf(P.id); const T = TLof(P.id); const c = cstate(P, now); const i = P.units.indexOf(u); const col = UCOL[i % UCOL.length];
   const mine = P.pickets.filter(pk => pk.unit === u.id); const k = stepOf(P.id, u.id, now); const cu = clearedUpTo(P, u, now); const pct = Math.round((cu - u.a) / (u.b - u.a) * 100); const q = T.tracks[u.id].gps(now);
   const me = { name: u.name, id: u.id, level: 'unit' };
-  let h = '<div class="hello" style="background:' + col + '1a"><b>' + esc(u.name) + ' — ' + esc(P.brigade.name) + '</b><p>Your area is km ' + km(u.a) + ' to km ' + km(u.b) + ' on the road for <b>' + esc(P.name) + '</b>. It is the <b style="color:' + col + '">coloured part</b> on the map. What you press here goes to the brigade and the Secretariat at once.</p></div>';
+  let h = '<div class="hello" style="background:' + col + '1a"><b>' + esc(u.name) + ' — ' + esc(P.brigade.name) + '</b><p>Your area is km ' + km(u.a) + ' to km ' + km(u.b) + ' on the road for <b>' + esc(P.name) + '</b>. It is the <b style="color:' + col + '">coloured part</b> on the map. What you press here goes to the brigade and Movement Control at once.</p></div>';
   // the unit itself
   const nextU = ['We are moving to our area', 'We reached our area, clearing started', 'Our whole area is cleared', 'All our pickets are placed', 'We are moving back to the brigade', 'We are back at the brigade'];
   h += '<div class="big-title">Your team</div><div class="pcard"><div class="who"><div class="ic" style="background:' + col + '22">' + IC.sq(col) + '</div><div><b>' + U_STEPS[k] + '</b><div class="small muted">' + (k >= 1 && k < 6 ? 'Your vehicle GPS: km ' + km(SIM.nearestS(P.route, P.S, q.x, q.y).s) + ' at ' + hhmm(q.fix) : 'At ' + esc(P.brigade.base)) + '</div></div></div>'
@@ -498,7 +498,7 @@ function renderUnit(force) {
 function statusSentence(P, pk, st, now) { if (st.k === 3) { const lr = lastReportOf(P.id, pk, now); const due = lr + P.rules.reportEvery; return st.col === 'amber' ? '<b style="color:var(--amber)">No report to the brigade for ' + Math.floor(now - lr) + ' minutes.</b>' : st.col === 'red' ? '<b style="color:var(--red)">' + esc(st.label) + '</b>' : 'In position. Last report ' + hhmm(lr) + '. Next report due ' + hhmm(due) + '.'; } return ['Still at the brigade.', 'Moving with you to the area.', 'Dropped off. Their spot is being cleared.', '', 'Coming back to the brigade.', 'Back at the brigade. Everyone counted.'][st.k]; }
 function myProblems(P, now, ent) {
   const list = alertsOf(P.id, now).filter(a => isReportLevel(a) && (ent === 'convoy' ? a.ent === 'convoy' && a.level !== 'convoy' : ent === 'cmd' ? a.level === 'convoy' : a.ent === ent || a.pk === ent) && !isClosed(a, now));
-  return list.map(a => { const b = ackOf(a, 'bde'), s = ackOf(a, 'sec'); return '<div class="sent' + (b && s ? ' seen' : '') + '"><b>' + esc(a.cat) + '</b> sent at ' + hhmm(a.t) + '.<br>' + (b ? 'Brigade has seen it (' + hhmm(b.t) + ') ✓' : 'Waiting for the brigade to see it…') + '<br>' + (s ? 'Secretariat has seen it (' + hhmm(s.t) + ') ✓' : 'Waiting for the Secretariat to see it…') + '<div class="bigbtns" style="margin-top:8px"><button class="bb ok" data-solve="' + esc(a.id) + '" data-title="' + esc(a.cat) + '">✔ Problem solved</button></div></div>'; }).join('');
+  return list.map(a => { const b = ackOf(a, 'bde'), s = ackOf(a, 'sec'); return '<div class="sent' + (b && s ? ' seen' : '') + '"><b>' + esc(a.cat) + '</b> sent at ' + hhmm(a.t) + '.<br>' + (b ? 'Brigade has seen it (' + hhmm(b.t) + ') ✓' : 'Waiting for the brigade to see it…') + '<br>' + (s ? 'Movement Control has seen it (' + hhmm(s.t) + ') ✓' : 'Waiting for Movement Control to see it…') + '<div class="bigbtns" style="margin-top:8px"><button class="bb ok" data-solve="' + esc(a.id) + '" data-title="' + esc(a.cat) + '">✔ Problem solved</button></div></div>'; }).join('');
 }
 function flash(b, t) { /* the toast confirms the send; the button itself is redrawn */ }
 function openProblem(P, who, ent) {
@@ -517,7 +517,7 @@ function openProblem(P, who, ent) {
 
 function openConvoyMessage(P) {
   const m = $('#modal');
-  m.innerHTML = '<div class="mbox" role="dialog" aria-modal="true"><h1 style="font-size:20px">Message to ' + esc(P.name) + '</h1><p class="muted">The 1st and 2nd commanders see this on the convoy screen. The Secretariat sees it in the log.</p><textarea id="cmsg" placeholder="For example: wait at CP1 until Unit 3 reports the road open"></textarea><div class="bigbtns" style="margin-top:14px;justify-content:space-between"><button class="bb light" id="ccancel">Cancel</button><button class="bb next" id="csend">Send to the convoy</button></div></div>';
+  m.innerHTML = '<div class="mbox" role="dialog" aria-modal="true"><h1 style="font-size:20px">Message to ' + esc(P.name) + '</h1><p class="muted">The 1st and 2nd commanders see this on the convoy screen. Movement Control sees it in the log.</p><textarea id="cmsg" placeholder="For example: wait at CP1 until Unit 3 reports the road open"></textarea><div class="bigbtns" style="margin-top:14px;justify-content:space-between"><button class="bb light" id="ccancel">Cancel</button><button class="bb next" id="csend">Send to the convoy</button></div></div>';
   m.classList.add('on'); $('#ccancel').onclick = () => m.classList.remove('on');
   $('#csend').onclick = () => { const t = $('#cmsg').value.trim(); if (!t) { $('#cmsg').focus(); return; } liveEvent(P.id, P.brigade.name, 'To the convoy: ' + t, { kind: 'toConvoy' }); m.classList.remove('on'); render(true); };
 }
@@ -540,7 +540,7 @@ function renderCmd(force) {
   const q = T.tracks[P.id + ':V' + me.v].gps(now); const sMe = c.departed ? T.sOf(me.v - 1, q.fix) : 0;
   if (CM.follow && c.departed && CM.view) { if (CM.view.mode === '3d') { CM.view.cam.tx = q.x; CM.view.cam.ty = q.y; } else { CM.view.cx = q.x; CM.view.cy = q.y; CM.view.zoom = Math.max(CM.view.zoom, 4.5); CM.view.dirtyT = true; } }
   const cpHere = P.checkpoints.find(cp => Math.abs(cp.s - sMe) < 260);
-  let h = '<div class="hello" style="background:#e8f0fe"><b>' + esc(P.name) + ' — convoy screen</b><p>' + esc(P.from) + ' to ' + esc(P.to) + '. What you press goes to ' + esc(P.brigade.name) + ' and the Secretariat at once, with your GPS position.</p>'
+  let h = '<div class="hello" style="background:#e8f0fe"><b>' + esc(P.name) + ' — convoy screen</b><p>' + esc(P.from) + ' to ' + esc(P.to) + '. What you press goes to ' + esc(P.brigade.name) + ' and Movement Control at once, with your GPS position.</p>'
     + '<div class="bigbtns" style="margin-top:10px"><button class="bb ' + (CM.who === 'cmd1' ? 'next' : 'light') + '" data-who="cmd1">I am the 1st commander (vehicle 1)</button><button class="bb ' + (CM.who === 'cmd2' ? 'next' : 'light') + '" data-who="cmd2">I am the 2nd commander (vehicle ' + n + ')</button></div></div>';
   const where = !c.departed ? 'We are at ' + P.from + '. We leave at ' + hhmm(T.dep) + ' when the brigade releases us.'
     : c.backed ? 'We are back at ' + P.from + '. The movement was cancelled.'
@@ -686,7 +686,7 @@ function peopleHTML(P, now) {
 /* ---------- brigade: update the plan (every dashboard reads the same plan) ---------- */
 function editHTML(P, now, c) {
   const dis = c.departed ? ' disabled' : '';
-  let h = '<p class="small muted" style="margin-top:0">Changes here are saved at once and show on every screen: Secretariat, BD teams, pickets and the convoy.</p>';
+  let h = '<p class="small muted" style="margin-top:0">Changes here are saved at once and show on every screen: Movement Control, BD teams, pickets and the convoy.</p>';
   h += '<div class="box"><h2>Convoy</h2><div class="pform" style="padding:0"><label>Name</label><input type="text" data-ed="name" value="' + esc(P.name) + '"><label>Short title</label><input type="text" data-ed="title" value="' + esc(P.title || '') + '"><label>Description</label><textarea data-ed="blurb" rows="3">' + esc(P.blurb || '') + '</textarea>'
     + '<div class="grid2"><div><label>Planned departure</label><input type="time" data-ed="dep" value="' + hhmm(P.dep) + '"' + dis + '></div><div><label>Speed limit (km/h)</label><input type="number" min="20" max="90" data-ed="speedLimit" value="' + (P.rules.speedLimit || 50) + '"></div></div>'
     + '<div class="grid2"><div><label>1st commander</label><input type="text" data-ed="cmd1" value="' + esc(P.cmd1) + '"></div><div><label>2nd commander</label><input type="text" data-ed="cmd2" value="' + esc(P.cmd2) + '"></div></div>' + (c.departed ? '<p class="note">The convoy has left, so the departure time can no longer change.</p>' : '') + '</div></div>';
@@ -719,7 +719,7 @@ function wireEdit(P) {
 function peopleListHTML(list, now, P) { return '<table class="t"><tr><th>#</th><th>Name</th><th>Role</th></tr>' + list.map((m, i) => '<tr><td>' + (i + 1) + '</td><td class="small">' + esc(m.rank + ' ' + m.name) + '</td><td class="small">' + esc(m.role) + (P && P.pickedOn && P.pickedOn[m.id] ? '<div class="tiny muted">' + esc(P.pickets.find(k => k.id === P.pickedOn[m.id]).name) + '</div>' : '') + '</td></tr>').join('') + '</table>'; }
 
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.keep) { S.keep = S.keep || {}; S.keep[d.dataset.keep] = d.open; } }, true);
-/* ---------- PLAN A NEW CONVOY (Secretariat) ---------- */
+/* ---------- PLAN A NEW CONVOY (Movement Control) ---------- */
 const PL = { view: null, D: null };
 const PSTEPS = ['Brigade', 'Route', 'Checkpoints', 'BD teams', 'Pickets', 'Convoy', 'Alerts', 'Save'];
 function newDraft() {
@@ -823,7 +823,7 @@ function renderPlan() {
       + '<p class="note">Each vehicle gets a GPS tracker number automatically. The 1st commander keeps the convoy moving to the next checkpoint; the 2nd commander stays with any damaged vehicle.</p>';
   } else if (D.step === 6) {
     const r = D.rules; const row = (k, l, n) => '<div class="item"><label style="margin-top:0">' + l + '</label><input type="number" min="1" data-rule="' + k + '" value="' + r[k] + '"><div class="tiny muted" style="margin-top:4px">' + n + '</div></div>';
-    h += '<h2>7. Reporting and alerts</h2><p class="note">These numbers decide when the brigade and Secretariat screens turn red. They are starting values for discussion [Assumption — set by the client].</p>'
+    h += '<h2>7. Reporting and alerts</h2><p class="note">These numbers decide when the brigade and Movement Control screens turn red. They are starting values for discussion [Assumption — set by the client].</p>'
       + row('reportEvery', 'Pickets report every (minutes)', 'Each picket calls the brigade by wireless phone at least this often.')
       + row('missedForAlert', 'Red alert after this many missed reports', 'Before that the picket shows amber “no report”.')
       + row('leadStopMin', '1st commander stopped outside a checkpoint for (minutes)', 'Red alert. The lead vehicle should keep moving until a checkpoint.')
@@ -837,7 +837,7 @@ function renderPlan() {
     const warns = []; if (!D.route) warns.push('There is no route yet.'); if (!D.checkpoints.length) warns.push('No checkpoints. The convoy will run from A to B without a planned halt.'); if (!D.pickets.length) warns.push('No pickets placed.'); if (D.dep < 6 * 60 + 30) warns.push('Departure is very early; the BD teams may not be back at the brigade in time.');
     const B = SIM.BRIGADES.find(b => b.id === D.brigadeId);
     h += '<h2>8. Check and save</h2><div class="summary"><div><span class="small muted">Route</span><b>' + (D.route ? km(D.L) + ' km' : '—') + '</b><span class="tiny muted">' + esc(D.stops[0].name) + ' → ' + (D.stops[1] ? esc(D.stops[D.stops.length - 1].name) : '?') + '</span></div><div><span class="small muted">Departs</span><b>' + hhmm(D.dep) + '</b><span class="tiny muted">' + D.nVehicles + ' vehicles · ' + esc(D.cargo) + '</span></div><div><span class="small muted">BD teams</span><b>' + D.units.length + '</b><span class="tiny muted">' + esc(B.name) + '</span></div><div><span class="small muted">Pickets</span><b>' + D.pickets.length + '</b><span class="tiny muted">' + D.pickets.reduce((a, p) => a + p.strength, 0) + ' people</span></div></div>'
-      + warns.map(w => '<div class="warn">' + esc(w) + '</div>').join('') + (D.route ? '<div class="okmsg">Saving adds ' + esc(D.name) + ' to the ' + esc(B.name) + ' dashboard and to the Secretariat’s operations overview. Its BD teams, safe points and pickets are managed from the ' + esc(B.name) + ' dashboard.</div>' : '');
+      + warns.map(w => '<div class="warn">' + esc(w) + '</div>').join('') + (D.route ? '<div class="okmsg">Saving adds ' + esc(D.name) + ' to the ' + esc(B.name) + ' dashboard and to Movement Control’s operations overview. Its BD teams, safe points and pickets are managed from the ' + esc(B.name) + ' dashboard.</div>' : '');
   }
   f.innerHTML = h;
   $('#plPrev').disabled = D.step === 0; $('#plNext').textContent = D.step === PSTEPS.length - 1 ? 'Save convoy' : 'Next'; $('#plNext').disabled = D.step === PSTEPS.length - 1 && !D.route;
@@ -927,7 +927,7 @@ function groupEditor(g, key, note) {
 }
 function editHTML(P, now, c) {
   const dis = c.departed ? ' disabled' : ''; const n = P.vehicles.length;
-  let h = '<p class="small muted" style="margin-top:0">Changes are saved at once and show on every screen: Secretariat, BD teams, pickets and the convoy. Teams and crews belong to the brigade, so a change shows on every convoy that uses them.</p>';
+  let h = '<p class="small muted" style="margin-top:0">Changes are saved at once and show on every screen: Movement Control, BD teams, pickets and the convoy. Teams and crews belong to the brigade, so a change shows on every convoy that uses them.</p>';
   h += '<div class="box"><h2>Convoy</h2><div class="pform" style="padding:0"><label>Name</label><input type="text" data-ed="name" value="' + esc(P.name) + '"><label>Short title</label><input type="text" data-ed="title" value="' + esc(P.title || '') + '"><label>Description</label><textarea data-ed="blurb" rows="3">' + esc(P.blurb || '') + '</textarea>'
     + '<div class="grid2"><div><label>Planned departure</label><input type="time" data-ed="dep" value="' + hhmm(P.dep) + '"' + dis + '></div><div><label>Speed limit (km/h)</label><input type="number" min="20" max="90" data-ed="speedLimit" value="' + (P.rules.speedLimit || 50) + '"></div></div>'
     + '<label>Convoy crew</label><select data-crew' + dis + '>' + SIM.crewsOf(P.brigade.id).map(cr => '<option value="' + cr.key + '" ' + (cr.key === P.crewKey ? 'selected' : '') + '>' + esc(cr.name) + ' (' + cr.members.length + ' people)</option>').join('') + '</select>'
@@ -962,7 +962,7 @@ function wireEdit(P) {
 }
 /* ---------- header, router, clock ---------- */
 function refreshRoles() {
-  const sel = $('#role'); const cur = sel.value; let h = '<option value="sec">Secretariat (surveillance room)</option>';
+  const sel = $('#role'); const cur = sel.value; let h = '<option value="sec">Movement Control (surveillance room)</option>';
   for (const P of S.plans) { h += '<optgroup label="' + esc(P.name + ' · ' + P.brigade.name) + '"><option value="bde:' + P.id + '">' + esc(P.brigade.name) + ' dashboard — ' + esc(P.name) + '</option>'; for (const u of P.units) h += '<option value="unit:' + P.id + ':' + u.id + '">' + esc(u.name) + ' of ' + esc(P.brigade.name) + '</option>'; for (const pk of P.pickets) h += '<option value="pk:' + P.id + ':' + pk.id + '">' + esc(pk.name) + ' (' + esc(P.name) + ')</option>'; h += '<option value="cmd:' + P.id + '">' + esc(P.name) + ' — convoy commanders</option>'; h += '</optgroup>'; }
   sel.innerHTML = h; sel.value = cur && [...sel.options].some(o => o.value === cur) ? cur : 'sec';
 }
@@ -999,7 +999,7 @@ function render(force) {
   const total = pool.reduce((a, P) => a + unackedRed(P.id, tOf(P.id), lvl).length, 0);
   const field = ['unit', 'cmd', 'picket'].includes(S.page);
   const chip = $('#alertChip'); chip.classList.toggle('on', total > 0 && !field); chip.innerHTML = total + ' alert' + (total > 1 ? 's' : '') + ' to acknowledge';
-  // the whole screen blinks: on any Secretariat page for any convoy, on the brigade dashboard for its own convoy
+  // the whole screen blinks: on any Movement Control page for any convoy, on the brigade dashboard for its own convoy
   const cur = field ? 0 : total; document.body.classList.toggle('alarm-edge', cur > 0);
   if (S.page === 'home') renderHome(); else if (S.page === 'convoy' || S.page === 'brigade') renderConvoy(force); else if (S.page === 'unit') renderUnit(force); else if (S.page === 'cmd') renderCmd(force); else if (S.page === 'picket') renderPicket(force);
 }

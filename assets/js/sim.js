@@ -153,7 +153,7 @@ var SIM = (function () {
     packets: { types: ['WRD', 'Rearward'], count: 3, minPerPacket: 2 }, // WRD and rearward convoys move in 3 packets
     sanctionDays: { intra: 1, inter: 2 }, // request submitted this many days before the move (set locally)
     holdings: { 'WB-300': 12, 'MP-300': 2, EAP: 24, dogs: 4 }, // per brigade (set locally)
-    control: ['Div MOVCON (Secretariat)', 'Bde MOVCON', 'Unit MOVCON (convoy commander)'] };
+    control: ['Movement Control (Div)', 'Bde MOVCON', 'Unit MOVCON (convoy commander)'] };
   // packets: [{ k, a, b }] with 1-based vehicle numbers; one packet for a normal convoy, 2 above 15 vehicles, 3 for WRD / rearward
   function packetsOf(n, movType) {
     const k = SOP_CFG.packets.types.includes(movType) ? SOP_CFG.packets.count : n > 15 ? 2 : 1;
@@ -478,7 +478,7 @@ var SIM = (function () {
       const tReady = Math.max(...P.units.map(u => Math.max(unitInfo[u.id].tClear, unitDone[u.id] || 0))); T.bdReady = tReady;
       if (tReady > rules.bdClearBy) { const a = alert(rules.bdClearBy, { sev: 'amber', src: 'SOP rule', level: 'gps', cat: 'BD / pickets late', title: 'BD and pickets not clear by ' + hhmm(rules.bdClearBy), body: 'The SOP requires BD and pickets to be clear by ' + hhmm(rules.bdClearBy) + '. Expected at ' + hhmm(tReady) + '.' }); a.closedAt = tReady; a.closeText = 'All BD areas cleared and pickets in position at ' + hhmm(tReady) + '.'; }
       if (P.movType === 'Emergency' && dep > rules.qrfCutoff) alert(rules.qrfCutoff, { sev: 'red', src: 'SOP rule', level: 'gps', cat: 'QRF after cut-off', title: P.name + ': QRF not moving by its cut-off (' + hhmm(rules.qrfCutoff) + ')', body: 'The QRF may not start after ' + hhmm(rules.qrfCutoff) + '. Planned or held departure ' + hhmm(dep) + '.' });
-      if (dep > rules.cutoff) alert(rules.cutoff, { sev: 'red', src: 'SOP rule', level: 'gps', cat: 'Departure after cut-off', title: P.name + ' has not left by the cut-off (' + hhmm(rules.cutoff) + ')', body: T.postponed ? 'No convoy may start after ' + hhmm(rules.cutoff) + '. ' + T.postponed.team + ' was not back in time (expected ' + hhmm(T.postponed.dep - 5) + '), so the movement is postponed.' : 'No convoy may start after ' + hhmm(rules.cutoff) + '. Planned or held departure ' + hhmm(dep) + '. The brigade must seek the Secretariat’s direction.' });
+      if (dep > rules.cutoff) alert(rules.cutoff, { sev: 'red', src: 'SOP rule', level: 'gps', cat: 'Departure after cut-off', title: P.name + ' has not left by the cut-off (' + hhmm(rules.cutoff) + ')', body: T.postponed ? 'No convoy may start after ' + hhmm(rules.cutoff) + '. ' + T.postponed.team + ' was not back in time (expected ' + hhmm(T.postponed.dep - 5) + '), so the movement is postponed.' : 'No convoy may start after ' + hhmm(rules.cutoff) + '. Planned or held departure ' + hhmm(dep) + '. The brigade must seek Movement Control’s direction.' });
       const tClose = T.cancel ? T.cancel.back : arrivedAll; if (departed && (tClose == null || tClose > rules.closeBy)) { const a = alert(rules.closeBy, { sev: 'red', src: 'SOP rule', level: 'gps', cat: 'Movement not closed', title: P.name + ' still on the road at the close time (' + hhmm(rules.closeBy) + ')', body: 'The SOP requires every movement to be closed by ' + hhmm(rules.closeBy) + '.' }); if (tClose != null) { a.closedAt = tClose; a.closeText = 'Movement closed at ' + hhmm(tClose) + '.'; } }
     }
 
@@ -616,7 +616,7 @@ var SIM = (function () {
       { id: 'C17', date: 'Fri 5 Dec', name: 'Convoy 17', title: 'Emergency move — medical evacuation', scenario: 'emergency', blurb: 'Friday is a no-move day, but emergency movements are allowed. A casualty is moved in an MRAP with the QRF (3 S/D Cabins), commanded by an officer, before the 14:30 QRF cut-off.', bde: 'BDE-A', stops: ['Base Crane', 'Southmere'], dep: 11 * 60, n: 4, cargo: 'Personnel', units: 2, pk: 3, cps: [0.5], mov: 'Emergency', pri: 'Medical evacuation', vtypes: { 3: 'MRAP' } }
     ];
 
-    // movement type of each scripted convoy, and which ones go outside their brigade's area (sanctioned by the Secretariat)
+    // movement type of each scripted convoy, and which ones go outside their brigade's area (sanctioned by Movement Control)
     const MOVS = { C3: 'WRD', C10: 'Rearward' }; const INTER = { C2: 1, C6: 1 };
     const plans = [];
     for (const d of defs) {
@@ -627,7 +627,7 @@ var SIM = (function () {
         crewKey: d.crew || (d.date.startsWith('Tue') || d.date.startsWith('Thu') ? '2' : '1'), vtypes: d.vtypes, emPriority: d.pri || undefined, jammers: d.mp300 ? Object.assign(defJammers(d.n, packetsOf(d.n, d.mov || MOVS[d.id] || 'Routine')), { [d.mp300]: 'MP-300' }) : undefined, script: d.script || {}, rules: {}, nUnits: d.units || 4,
         checkpoints: d.cps.map(f => { const p = atS(route, S, f * L); const near = W.settlements.filter(s => Math.hypot(s.x - p.x, s.y - p.y) < 1500).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; return { s: f * L, name: near ? near.name : 'Km ' + (f * L / 1000).toFixed(0) + ' post', halt: 10 }; }),
         pickets: [], movType: d.mov || MOVS[d.id] || 'Routine', 
-        sanction: INTER[d.id] ? { extent: 'inter', status: 'approved', by: 'Secretariat' } : undefined, leaveN: d.id === 'C10' ? 14 : undefined };
+        sanction: INTER[d.id] ? { extent: 'inter', status: 'approved', by: 'Movement Control' } : undefined, leaveN: d.id === 'C10' ? 14 : undefined };
       for (let i = 0; i < d.pk; i++) { const f = (i + 0.6) / (d.pk + 0.2); const q = pick(route, S, L, f, i % 2 ? 1 : -1); plan.pickets.push({ x: q.x, y: q.y, strength: i === 2 && d.id === 'C1' ? 1 : (3 + (i % 3)) }); }
       finalisePlan(plan); plans.push(plan);
       if (d.scenario === 'picket') plan.script.picketSilent = { pk: 'PK3', from: plan.dep + 25, until: plan.dep + 25 + 105 };
