@@ -3,6 +3,7 @@
 // Loaded after app-ui.js; wraps its functions the same way app-ui wraps app-base.
 
 /* ---------- helpers ---------- */
+const PKN = ['', 'manpower', 'soft-skin', 'civil HMTs'];
 const SOP_CAT_COL = { 'A': '#b3261e', 'B+': '#c26401', 'B': '#1a4fa0', 'C': '#3b7a3b' };
 function catPill(cat) { return cat ? '<span class="catpill" style="--cc:' + (SOP_CAT_COL[cat] || '#5f6368') + '" title="BD party category ' + esc(cat) + ': ' + esc(SIM.BD_CATS[cat].zone) + '">Cat ' + esc(cat) + '</span>' : ''; }
 const hm = m => SIM.hhmm(m);
@@ -44,7 +45,7 @@ function sopChecks(F) {
   const nJ = Object.values(F.jam).filter(Boolean).length, nMP = Object.values(F.jam).filter(j => j === 'MP-300').length, needJ = Math.ceil(F.n / 3);
   add(F.n >= 3 ? 'ok' : 'block', F.n >= 3 ? F.n + ' vehicles (no single-vehicle moves; minimum 3).' : 'At least 3 vehicles are needed. No single-vehicle moves.');
   add(F.qrf ? 'ok' : 'block', F.qrf ? 'QRF detailed: 3 × S/D Cabin moving with the convoy.' : 'No movement without a QRF (3 × S/D Cabin).');
-  add(nJ >= needJ ? 'ok' : 'block', nJ >= needJ ? 'Jammer cover: ' + nJ + ' jammer vehicle' + (nJ > 1 ? 's' : '') + ' for ' + F.n + ' vehicles (1 in every 3).' : 'Jammer cover: ' + nJ + ' jammer vehicle' + (nJ === 1 ? '' : 's') + '. The SOP needs ' + needJ + ' (1 in every 3 vehicles).');
+  if (!(F.pk[0] && F.pk[0].kind)) add(nJ >= needJ ? 'ok' : 'block', nJ >= needJ ? 'Jammer cover: ' + nJ + ' jammer vehicle' + (nJ > 1 ? 's' : '') + ' for ' + F.n + ' vehicles (1 in every 3).' : 'Jammer cover: ' + nJ + ' jammer vehicle' + (nJ === 1 ? '' : 's') + '. The SOP needs ' + needJ + ' (1 in every 3 vehicles).');
   if (nMP > 1) add('block', 'Only WB-300 jammers are allowed. An MP-300 may be used for one vehicle only (' + nMP + ' fitted).');
   const over = F.aboard.map((a, i) => a > F.cap[i] ? i + 1 : 0).filter(Boolean);
   add(over.length ? 'warn' : 'ok', over.length ? 'Overloaded: vehicle ' + over.join(', ') + ' (more people than seats).' : 'Seating within limits. Troops ride only in EAP vehicles; soft-skin vehicles carry driver and co-driver only.');
@@ -52,19 +53,30 @@ function sopChecks(F) {
   const need = SIM.cmdNeed(F.n); const r = rankOf(F.c1);
   add(r >= need.min ? 'ok' : 'warn', 'Convoy commander for ' + F.n + ' vehicles must be ' + need.text + '. Detailed: ' + F.c1.rank + ' ' + F.c1.name + (r >= need.min ? '.' : ' — rank too junior.'));
   add(F.lmgV >= 1 && F.lmgV <= F.n ? 'ok' : 'block', F.lmgV >= 1 && F.lmgV <= F.n ? 'LMG vehicle: vehicle ' + F.lmgV + ' (part of the minimum 3).' : 'An LMG vehicle is part of the minimum 3 vehicles. Choose one.');
-  if (F.pk.length > 1) {
-    const why = F.n > 15 && !SIM.SOP_CFG.packets.types.includes(F.movType) ? 'More than 15 vehicles' : F.movType + ' convoy';
-    const small = F.pk.some(p => p.b - p.a + 1 < SIM.SOP_CFG.packets.minPerPacket);
-    add(small ? 'block' : 'ok', small ? why + ': moves in ' + F.pk.length + ' packets of at least ' + SIM.SOP_CFG.packets.minPerPacket + ' vehicles, so it needs at least ' + F.pk.length * SIM.SOP_CFG.packets.minPerPacket + ' vehicles.' : why + ': ' + F.pk.length + ' packets (' + F.pk.map(p => p.a + '–' + p.b).join(', ') + ').');
+  if (F.pk[0] && F.pk[0].kind) {
+    const w = SIM.wrdLayout(F.n); const okSize = w.n1 >= 2;
+    add(okSize ? 'ok' : 'block', okSize ? F.movType + ' convoy in 3 packets: 1 manpower (vehicles ' + F.pk[0].a + '–' + F.pk[0].b + '), 2 soft-skin (' + F.pk[1].a + '–' + F.pk[1].b + '), 3 civil HMTs (' + F.pk[2].a + '–' + F.pk[2].b + ').' : F.movType + ' convoys move in 3 packets (manpower, soft-skin, civil HMTs): at least 7 vehicles are needed.');
+    if (okSize) { const p1 = F.pk[0], p2 = F.pk[1], p3 = F.pk[2];
+      const unc = []; for (let i = p1.a; i <= p1.b; i++) if (!F.jam[i] && !(i > p1.a && F.jam[i - 1]) && !(i < p1.b && F.jam[i + 1])) unc.push(i);
+      add(unc.length ? 'block' : 'ok', unc.length ? 'Packet 1 (manpower) must be fully under jammer cover: vehicle ' + unc.join(', ') + ' is outside every jammer bubble.' : 'Packet 1 (manpower): every vehicle under jammer cover.');
+      add(F.jam[p2.a] && F.jam[p2.b] ? 'ok' : 'block', F.jam[p2.a] && F.jam[p2.b] ? 'Packet 2 (soft-skin): jammer vehicles at its head and tail.' : 'Packet 2 (soft-skin) needs a jammer vehicle at its head (vehicle ' + p2.a + ') and tail (vehicle ' + p2.b + ').');
+      const notH = []; for (let i = p3.a; i < p3.b; i++) if (F.types[i - 1] !== 'HMT (civil)') notH.push(i);
+      add(notH.length ? 'warn' : 'ok', notH.length ? 'Packet 3 is for civil HMTs (no military marking or troops); vehicle ' + notH.join(', ') + ' is not an HMT.' : 'Packet 3: civil HMTs, no jammer cover, moving after BD; closed by the 2nd commander.');
+      const bad = !F.pkt2 || F.pkt2.id === F.c1.id || F.pkt2.id === F.c2Id || rankOf(F.pkt2) < 1;
+      add(bad ? 'block' : 'ok', bad ? 'Packet 2 needs its own packet commander (an officer or JCO).' : 'Packet commanders: packet 1 ' + F.c1.rank + ' ' + F.c1.name + ', packet 2 ' + F.pkt2.rank + ' ' + F.pkt2.name + ', packet 3 the 2nd commander.'); }
+  } else if (F.pk.length > 1) {
     const short = F.pk.filter(p => { let c = 0; for (let i = p.a; i <= p.b; i++) if (F.jam[i]) c++; return c < Math.ceil((p.b - p.a + 1) / 3); });
-    if (!small) add(short.length ? 'block' : 'ok', short.length ? 'Jammer cover in each packet: packet ' + short.map(p => p.k).join(', ') + ' needs a jammer vehicle (1 in every 3 within the packet).' : 'Jammer cover in each packet: met.');
-    const ids = [F.pkt2, F.pkt3].slice(0, F.pk.length - 1); const bad = ids.some(m => !m || m.id === F.c1.id || m.id === F.c2Id || rankOf(m) < 1) || (ids.length > 1 && ids[0] && ids[1] && ids[0].id === ids[1].id);
-    add(bad ? 'block' : 'ok', bad ? 'Each packet after the first needs its own packet commander (an officer or JCO).' : 'Packet commanders: ' + ids.map((m, j) => 'packet ' + (j + 2) + ' ' + m.rank + ' ' + m.name).join(', ') + '.');
+    add('ok', 'More than 15 vehicles: ' + F.pk.length + ' packets (' + F.pk.map(p => p.a + '–' + p.b).join(', ') + ').');
+    add(short.length ? 'block' : 'ok', short.length ? 'Jammer cover in each packet: packet ' + short.map(p => p.k).join(', ') + ' needs a jammer vehicle (1 in every 3 within the packet).' : 'Jammer cover in each packet: met.');
+    const bad = !F.pkt2 || F.pkt2.id === F.c1.id || F.pkt2.id === F.c2Id || rankOf(F.pkt2) < 1;
+    add(bad ? 'block' : 'ok', bad ? 'More than 15 vehicles: a 2nd packet commander is required.' : '2nd packet commander: ' + F.pkt2.rank + ' ' + F.pkt2.name + '.');
   }
-  const preMiss = [['eme', 'EME jammer test before moving'], ['comms', 'dual comms (radio and mobile)'], ['bpj', 'BPJs and helmets for everyone'], ['brief', 'drivers briefed']].filter(([k]) => F.pre[k] === false).map(x => x[1]);
+  const preMiss = [['cdr', 'a convoy commander who is not proceeding on leave'], ['eme', 'EME jammer test before moving'], ['comms', 'dual comms (radio and mobile)'], ['bpj', 'BPJs and helmets for everyone'], ['brief', 'drivers briefed']].filter(([k]) => F.pre[k] === false).map(x => x[1]);
   add(preMiss.length ? 'block' : 'ok', preMiss.length ? 'Before moving: ' + preMiss.join(', ') + '.' : 'Before moving: EME jammer test, dual comms, BPJs and helmets, drivers briefed.');
   if (F.movType === 'WRD') add('ok', 'Ready in the WRD ground by ' + hm(F.rules.wrdReadyBy) + '; WRD closed by ' + hm(F.rules.wrdCloseBy) + '.');
-  if (F.movType === 'Rearward') { add(F.police ? 'ok' : 'warn', F.police ? 'Police patrol on the rearward route.' : 'Rearward route: ask for a police patrol.'); if (F.leaveN) add(F.leaveN <= F.freeSeats ? 'ok' : 'warn', F.leaveN <= F.freeSeats ? 'Leave party of ' + F.leaveN + ': seats available in EAP vehicles (' + F.freeSeats + ' free).' : 'Leave party of ' + F.leaveN + ' but only ' + F.freeSeats + ' free seats in EAP vehicles. Add a TCV.'); }
+  if (F.movType === 'Rearward') add(F.police ? 'ok' : 'warn', F.police ? 'Police patrol on the rearward route (4 patrol stretches), snap checkpoints, rescue service informed.' : 'Rearward route: ask for the police patrols.');
+  if (F.leaveN && F.movType !== 'WRD') add('block', 'No leave parties except with a WRD.');
+  if (F.movType === 'WRD') { if (F.leaveN) add(F.leaveN <= F.freeSeats ? 'ok' : 'warn', F.leaveN <= F.freeSeats ? 'Leave party of ' + F.leaveN + ': seats available in EAP vehicles (' + F.freeSeats + ' free).' : 'Leave party of ' + F.leaveN + ' but only ' + F.freeSeats + ' free seats in EAP vehicles. Add a TCV.'); }
   if (F.movType === 'Emergency') add(F.dep <= F.rules.qrfCutoff ? 'ok' : 'block', F.dep <= F.rules.qrfCutoff ? 'QRF moves before its cut-off (' + hm(F.rules.qrfCutoff) + ').' : 'Departure ' + hm(F.dep) + ' is after the QRF cut-off (' + hm(F.rules.qrfCutoff) + ').');
   if (F.movType === 'WRD') add(F.types.includes('Ambulance') ? 'ok' : 'block', F.types.includes('Ambulance') ? 'Ambulance with nursing assistant accompanies the WRD convoy.' : 'An ambulance must accompany every WRD convoy.');
   if (F.movType === 'Emergency') { add(F.types.includes('MRAP') ? 'ok' : 'warn', F.types.includes('MRAP') ? 'Emergency movement in an MRAP with the QRF.' : 'Emergency movements use an MRAP with the QRF. Without an MRAP, use a heavy QRF (4 × S/D Cabin incl. 2 × WB-300).'); add(rankOf(F.c1) >= 2 ? 'ok' : 'warn', 'Emergency movements are under command of an officer.'); if (F.emPriority) add('ok', 'Priority: ' + F.emPriority + '.'); }
@@ -80,7 +92,10 @@ function sopChecks(F) {
   if (F.movType === 'WRD') { const w = mine.filter(o => o.mov === 'WRD'); add(w.length >= C.wrdPerWeek ? 'block' : 'ok', w.length >= C.wrdPerWeek ? 'Only ' + C.wrdPerWeek + ' WRD a week: ' + w.map(o => o.name + ' (' + o.date + ')').join(', ') + ' already planned.' : 'The brigade’s WRD for this week.'); }
   if (F.movType === 'Rearward' && F.date) { const days = [...new Set(mine.filter(o => o.mov === 'Rearward' && o.date !== F.date).map(o => o.date))]; add(days.length >= C.rearwardDaysPerWeek ? 'block' : 'ok', days.length >= C.rearwardDaysPerWeek ? 'Rearward movements run on one day a week; this brigade’s rearward day is ' + days.join(', ') + '.' : 'Rearward day for this week: ' + F.date + '.'); }
   if ((F.movType === 'WRD' || F.movType === 'Rearward') && F.date) { const clash = mine.filter(o => o.date === F.date && (o.mov === 'WRD' || o.mov === 'Rearward') && o.mov !== F.movType); if (clash.length) add('warn', 'Keep rearward movements apart from the WRD: ' + clash.map(o => o.name).join(', ') + ' on the same day.'); }
-  if (F.isDraft && F.date) { const ahead = C.week.indexOf(F.date) - C.today; const due = C.sanctionDays[F.extent] || 0; if (ahead < due) add('warn', 'Late request: movement sanction is due ' + due + ' day' + (due > 1 ? 's' : '') + ' before the move. Sending it now needs ' + (F.extent === 'inter' ? 'Movement Control' : 'the brigade') + '’s agreement as a late request.'); else add('ok', 'Sanction request in time (' + due + ' day' + (due > 1 ? 's' : '') + ' before the move).'); }
+  if (F.movType === 'Rearward' && F.date && /^(Sat|Sun)/.test(F.date)) add('block', 'Rearward movements are not run at weekends, to keep them apart from the WRD.');
+  if (F.isDraft && F.date) { const ahead = C.week.indexOf(F.date) - C.today; const due = F.movType === 'Rearward' ? C.rearwardSanctionDays : 1; const chain = C.sanctionChain[F.extent === 'inter' ? 'inter' : 'intra'].map(([w, t]) => w + ' ' + hm(t)).join(' → ');
+    if (ahead < due) add('warn', 'Late request: the sanction chain (' + chain + ') runs on the day before the move' + (F.movType === 'Rearward' ? '; rearward moves 2–3 days ahead, plan approved the day before' : '') + '. An impromptu move needs formal approval of the ' + (F.extent === 'inter' ? 'formation' : 'brigade') + '.');
+    else add('ok', 'Sanction chain in time: ' + chain + (F.movType === 'Rearward' ? ' (2–3 days ahead; plan approved the day before)' : ' on the day before') + '.'); }
   return out;
 }
 const blocks = list => list.filter(c => c.lvl === 'block');
@@ -92,15 +107,16 @@ function checksHTML(list, compact) {
 
 /* ---------- planner ---------- */
 newDraft = (orig => function () { const D = orig(); D.movType = 'Routine'; D.extent = 'intra'; D.qrf = true; D.jammers = null; D.pkt2Id = null; D.pkt3Id = null; D.emPriority = null;
-  D.date = SIM.SOP_CFG.week[Math.min(SIM.SOP_CFG.today + 1, 6)]; D.lmgV = 1; D.pre = { eme: true, comms: true, bpj: true, brief: true }; D.police = true; D.leaveN = 0; return D; })(newDraft);
+  D.date = SIM.SOP_CFG.week[Math.min(SIM.SOP_CFG.today + 1, 6)]; D.lmgV = 1; D.pre = { cdr: true, eme: true, comms: true, bpj: true, brief: true }; D.police = true; D.leaveN = 0; return D; })(newDraft);
 // the planner's default vehicle types and jammers follow the draft's movement type (packets for WRD / rearward)
 SIM.defVType = (orig => function (n, i, c, m) { if (m === undefined && typeof PL !== 'undefined' && PL.D && PL.D.nVehicles === n) m = PL.D.movType; return orig(n, i, c, m); })(SIM.defVType);
 // packet commanders for a draft: officers / JCOs who are not already 1st or 2nd commander
 function autoPkt(D) { const pk = SIM.packetsOf(D.nVehicles, D.movType); const crews = SIM.crewsOf(D.brigadeId); const crew = crews.find(c => c.key === D.crewKey) || crews[0];
   const c1 = D.c1Id || crew.cdr.id, c2 = D.c2Id || crew.cdr2.id; const pool = crew.members.filter(m => m.id !== c1 && m.id !== c2 && rankOf(m) >= 1).sort((a, b) => rankOf(b) - rankOf(a));
   const ok = id => pool.some(m => m.id === id);
-  if (pk.length > 1 && !ok(D.pkt2Id)) D.pkt2Id = (pool.find(m => m.id !== D.pkt3Id) || {}).id || null;
-  if (pk.length > 2 && !ok(D.pkt3Id)) D.pkt3Id = (pool.find(m => m.id !== D.pkt2Id) || {}).id || null;
+  const needP = pk.filter(p => p.kind !== 'hmt').length - 1;
+  if (needP >= 1 && !ok(D.pkt2Id)) D.pkt2Id = (pool.find(m => m.id !== D.pkt3Id) || {}).id || null;
+  if (needP >= 2 && !ok(D.pkt3Id)) D.pkt3Id = (pool.find(m => m.id !== D.pkt2Id) || {}).id || null;
   return { pk, pool }; }
 // the planner's crew table uses the draft's own jammer fit
 SIM.assignCrew = (orig => function (crew, n, types, c1, c2, jam) { if (!jam && typeof PL !== 'undefined' && PL.D && PL.D.nVehicles === n) jam = PL.D.jammers || SIM.defJammers(n, SIM.packetsOf(n, PL.D.movType)); return orig(crew, n, types, c1, c2, jam); })(SIM.assignCrew);
@@ -125,10 +141,11 @@ renderPlan = (orig => function () {
       + '<label class="chk"><input type="checkbox" id="sopQrf" ' + (D.qrf ? 'checked' : '') + '> QRF detailed (3 × S/D Cabin) — no movement without a QRF</label>'
       + '<div class="grid2"><div><label>Date of movement</label><select id="sopDate">' + SIM.SOP_CFG.week.map(d => '<option ' + (d === D.date ? 'selected' : '') + '>' + d + (SIM.SOP_CFG.noMoveDays.includes(d.slice(0, 3)) ? ' (no move)' : '') + '</option>').join('') + '</select></div>'
       + '<div><label>LMG vehicle</label><select id="sopLmg">' + Array.from({ length: F.n }, (_, k) => '<option value="' + (k + 1) + '" ' + (k + 1 === D.lmgV ? 'selected' : '') + '>Vehicle ' + (k + 1) + '</option>').join('') + '</select></div></div>'
-      + (AP.pk.length > 1 ? '<div class="tiny muted" style="margin-top:8px">' + (SIM.SOP_CFG.packets.types.includes(D.movType) ? esc(D.movType) + ' convoys move' : 'More than 15 vehicles: the convoy moves') + ' in ' + AP.pk.length + ' packets: ' + AP.pk.map(p => 'packet ' + p.k + ' = vehicles ' + p.a + '–' + p.b).join(', ') + '. Packet 1 is led by the 1st commander.</div><div class="grid2">'
-        + [['sopPkt2', 'pkt2Id', 2], ['sopPkt3', 'pkt3Id', 3]].slice(0, AP.pk.length - 1).map(([id, k, no]) => '<div><label>Packet ' + no + ' commander</label><select id="' + id + '"><option value="">— choose —</option>' + AP.pool.map(m => '<option value="' + m.id + '" ' + (m.id === D[k] ? 'selected' : '') + '>' + esc(m.rank + ' ' + m.name) + '</option>').join('') + '</select></div>').join('') + '</div>' : '')
-      + (D.movType === 'Rearward' ? '<div class="grid2"><div><label>Leave party (people)</label><input type="number" id="sopLeave" min="0" max="200" value="' + (+D.leaveN || 0) + '"></div><div><label class="chk" style="margin-top:26px"><input type="checkbox" id="sopPol" ' + (D.police !== false ? 'checked' : '') + '> Police patrol on the route</label></div></div>' : '')
-      + '<div class="sb-sub">Before moving</div><div class="sopchk">' + [['eme', 'EME jammer test'], ['comms', 'Dual comms (radio + mobile)'], ['bpj', 'BPJs and helmets'], ['brief', 'Drivers briefed']].map(([k, l]) => '<label class="chk"><input type="checkbox" data-pre="' + k + '" ' + (D.pre[k] !== false ? 'checked' : '') + '> ' + l + '</label>').join('') + '</div>'
+      + (AP.pk.length > 1 ? '<div class="tiny muted" style="margin-top:8px">' + (SIM.SOP_CFG.packets.types.includes(D.movType) ? esc(D.movType) + ' convoys move' : 'More than 15 vehicles: the convoy moves') + ' in ' + AP.pk.length + ' packets: ' + AP.pk.map(p => 'packet ' + p.k + (p.kind ? ' (' + PKN[p.k] + ')' : '') + ' = vehicles ' + p.a + '–' + p.b).join(', ') + '. Packet 1 is led by the 1st commander' + (AP.pk[0].kind ? '; packet 3 (civil HMTs) is closed by the 2nd commander' : '') + '.</div><div class="grid2">'
+        + [['sopPkt2', 'pkt2Id', 2], ['sopPkt3', 'pkt3Id', 3]].slice(0, AP.pk.filter(p => p.kind !== 'hmt').length - 1).map(([id, k, no]) => '<div><label>Packet ' + no + ' commander</label><select id="' + id + '"><option value="">— choose —</option>' + AP.pool.map(m => '<option value="' + m.id + '" ' + (m.id === D[k] ? 'selected' : '') + '>' + esc(m.rank + ' ' + m.name) + '</option>').join('') + '</select></div>').join('') + '</div>' : '')
+      + (D.movType === 'WRD' ? '<div class="grid2"><div><label>Leave party (people)</label><input type="number" id="sopLeave" min="0" max="200" value="' + (+D.leaveN || 0) + '"></div><div class="tiny muted" style="margin-top:26px">Leave parties move only with a WRD.</div></div>' : '')
+      + (D.movType === 'Rearward' ? '<label class="chk"><input type="checkbox" id="sopPol" ' + (D.police !== false ? 'checked' : '') + '> Police patrols on the route (4 stretches) and snap checkpoints</label>' : '')
+      + '<div class="sb-sub">Before moving</div><div class="sopchk">' + [['cdr', 'Convoy commander not going on leave'], ['eme', 'EME jammer test'], ['comms', 'Dual comms (radio + mobile)'], ['bpj', 'BPJs and helmets'], ['brief', 'Drivers briefed']].map(([k, l]) => '<label class="chk"><input type="checkbox" data-pre="' + k + '" ' + (D.pre[k] !== false ? 'checked' : '') + '> ' + l + '</label>').join('') + '</div>'
       + '<p class="tiny muted" style="margin:6px 0 0">Convoy commander for ' + F.n + ' vehicles: ' + esc(SIM.cmdNeed(F.n).text) + '. Jammer vehicles are set per vehicle below (default: 1 in every 3, WB-300). Vehicles keep 50 m apart.</p>'
       + checksHTML(sopChecks(F), true) + '</div>';
     const h2 = f.querySelector('h2'); if (h2) h2.insertAdjacentHTML('afterend', h);
@@ -205,7 +222,7 @@ function sopCardHTML(P, now) {
     ['BD / pickets clear', 'by ' + hm(r.bdClearBy) + ' · ' + (T.bdReady <= now ? 'ready ' + hm(T.bdReady) : 'expected ' + hm(T.bdReady)) + (T.bdReady > r.bdClearBy ? ' <b style="color:var(--amber)">late</b>' : '')],
     ['Cut-off / close', (P.movType === 'Emergency' ? 'QRF by ' + hm(r.qrfCutoff) + ' · ' : '') + 'start by ' + hm(r.cutoff) + ' · closed by ' + hm(r.closeBy) + (r.closeAuto !== false ? ' (' + (P.movType === 'WRD' ? 'WRD, ' : '') + (r.season === 'summer' ? 'summer' : 'winter') + ')' : '')],
     ['Date', esc(P.date || '—') + (P.movType === 'WRD' ? ' · ready in the WRD ground by ' + hm(r.wrdReadyBy) : '')],
-    ['Packets', P.packets && P.packets.length > 1 ? P.packets.map((p, j) => 'P' + p.k + ' veh ' + p.a + '–' + p.b + ' (' + esc(j === 0 ? P.cmd1 : pkName(P, j === 1 ? P.pkt2Id : P.pkt3Id)) + ')').join(' · ') : 'One packet'],
+    ['Packets', P.packets && P.packets.length > 1 ? P.packets.map((p, j) => 'P' + p.k + (p.kind ? ' ' + PKN[p.k] : '') + ' veh ' + p.a + '–' + p.b + ' (' + esc(j === 0 ? P.cmd1 : p.kind === 'hmt' ? P.cmd2 : pkName(P, j === 1 ? P.pkt2Id : P.pkt3Id)) + ')').join(' · ') : 'One packet'],
     ['Before moving', 'LMG on vehicle ' + (P.lmgV || 1) + ' · ' + [['eme', 'EME jammer test'], ['comms', 'dual comms'], ['bpj', 'BPJs and helmets'], ['brief', 'drivers briefed']].filter(([k]) => (P.pre || {})[k] !== false).map(x => x[1]).join(', ')]]
     .concat(P.movType === 'Rearward' ? [['Rearward', (P.leaveN ? 'leave party of ' + P.leaveN + ' · ' : '') + (P.police ? 'police patrol on the route' : '<b style="color:var(--amber)">no police patrol</b>')]] : [])
     .concat([['Movement control', esc(SIM.SOP_CFG.control[0] + ' → ' + P.brigade.name + ' MOVCON → convoy commander ' + P.cmd1)]]);
@@ -269,8 +286,8 @@ function exampleDraft(o) {
 }
 function seedSanQ() {
   if (SANX.seeded || !S.plans.length) return; SANX.seeded = true;
-  S.sanQ.push(exampleDraft({ bde: 'BDE-D', name: 'Convoy 18', code: 'MV-18/D', callsign: 'BLUE 18', title: 'Ammunition to Summit Post — outside the brigade’s area', blurb: 'Sent by Brigade D for movement sanction. Sanction it to add it to the operation.', stops: ['Base Kite', 'Eagle Rock', 'Thornfield', 'Summit Post'], dep: 9 * 60 + 30, n: 6, cargo: 'Ammunition', date: 'Wed 3 Dec', cps: [0.35, 0.7], pks: [0.2, 0.45, 0.65, 0.85], units: 3, status: 'pending' }));
-  S.sanQ.push(exampleDraft({ bde: 'BDE-A', name: 'Convoy 19', code: 'MV-19/D', callsign: 'BLUE 19', title: 'Stores to Stonebridge — outside the brigade’s area', blurb: '', stops: ['Base Falcon', 'Ashford', 'Southmere', 'Stonebridge'], dep: 9 * 60, n: 6, cargo: 'Rations and stores', date: 'Thu 4 Dec', cps: [0.35, 0.7], pks: [0.25, 0.5, 0.75], status: 'rejected', note: 'Not sanctioned: the route passes through Brigade B’s area, which has no BD clearance that day. Re-plan for another day.' }));
+  S.sanQ.push(exampleDraft({ bde: 'BDE-D', name: 'Convoy 21', code: 'MV-21/D', callsign: 'BLUE 21', title: 'Ammunition to Summit Post — outside the brigade’s area', blurb: 'Sent by Brigade D for movement sanction. Sanction it to add it to the operation.', stops: ['Base Kite', 'Eagle Rock', 'Thornfield', 'Summit Post'], dep: 10 * 60 + 45, n: 6, cargo: 'Ammunition', date: 'Wed 3 Dec', cps: [0.35, 0.7], pks: [0.2, 0.45, 0.65, 0.85], units: 3, status: 'pending' }));
+  S.sanQ.push(exampleDraft({ bde: 'BDE-A', name: 'Convoy 22', code: 'MV-22/D', callsign: 'BLUE 22', title: 'Stores to Stonebridge — outside the brigade’s area', blurb: '', stops: ['Base Falcon', 'Ashford', 'Southmere', 'Stonebridge'], dep: 10 * 60 + 40, n: 6, cargo: 'Rations and stores', date: 'Thu 4 Dec', cps: [0.35, 0.7], pks: [0.25, 0.5, 0.75], status: 'rejected', note: 'Not sanctioned: the route passes through Brigade B’s area, which has no BD clearance that day. Re-plan for another day.' }));
 }
 renderSanQ = (orig => function (sec, bid) { seedSanQ(); return orig(sec, bid); })(renderSanQ);
 sanReqHTML = (orig => function (q, sec) { const h = orig(q, sec); return q.note ? h.replace(/<\/div>$/, '<div class="small" style="margin-top:4px">' + esc(q.note) + '</div></div>') : h; })(sanReqHTML);

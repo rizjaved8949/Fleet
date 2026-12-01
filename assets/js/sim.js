@@ -122,9 +122,9 @@ var SIM = (function () {
     const byId = id => crew.members.find(m => m.id === id);
     const c1 = byId(c1Id) || crew.cdr, c2 = byId(c2Id) || crew.cdr2; const used = new Set([c1.id, c2.id]);
     const take = roles => { for (const r of roles) { const m = crew.members.find(x => x.role === r && !used.has(x.id)); if (m) { used.add(m.id); return m; } } const m = crew.members.find(x => !used.has(x.id) && x.role !== '1st commander' && x.role !== '2nd commander'); if (m) { used.add(m.id); return m; } return null; };
-    const cap = i => SOFT_SKIN.includes(types[i]) ? 2 : (types[i] === 'S/D Cabin (EAP)' && jam[i + 1]) ? 6 : (SEATS[types[i]] || 8);
+    const cap = i => types[i] === 'HMT (civil)' ? 0 : SOFT_SKIN.includes(types[i]) ? 2 : (types[i] === 'S/D Cabin (EAP)' && jam[i + 1]) ? 6 : (SEATS[types[i]] || 8);
     const out = []; for (let i = 0; i < n; i++) out.push({ dId: null, cId: i === 0 ? c1.id : i === n - 1 ? c2.id : null, pIds: [], cap: cap(i) });
-    for (let i = 0; i < n; i++) { const d = take(['Driver']); out[i].dId = d ? d.id : null; }
+    for (let i = 0; i < n; i++) { if (out[i].cap === 0) continue; const d = take(['Driver']); out[i].dId = d ? d.id : null; }
     for (let i = 1; i < n - 1; i++) { if (out[i].cap < 2) continue; const c = take(['Vehicle commander', 'Escort']); out[i].cId = c ? c.id : null; }
     const aboard = o => (o.dId ? 1 : 0) + (o.cId ? 1 : 0) + o.pIds.length;
     const rest = crew.members.filter(m => !used.has(m.id)); const amb = types.indexOf('Ambulance');
@@ -137,11 +137,11 @@ var SIM = (function () {
     }
     return out;
   }
-  const VSPEC = { 'S/D Cabin (EAP)': [80, 14], 'TCV (EAP)': [220, 30], 'MRAP': [300, 40], '5 Ton': [300, 35], '2½ Ton': [200, 25], 'Fuel tanker': [350, 40], 'Recovery vehicle': [300, 45], 'Ambulance': [90, 16] }; // tank L, L per 100 km [Assumption]
+  const VSPEC = { 'S/D Cabin (EAP)': [80, 14], 'TCV (EAP)': [220, 30], 'MRAP': [300, 40], '5 Ton': [300, 35], '2½ Ton': [200, 25], 'Fuel tanker': [350, 40], 'Recovery vehicle': [300, 45], 'Ambulance': [90, 16], 'HMT (civil)': [300, 38] }; // tank L, L per 100 km [Assumption]
   // seats including driver and co-driver [SOP; MRAP, tanker, recovery and ambulance are assumptions]. An S/D Cabin fitted with a jammer seats 6.
-  const SEATS = { 'S/D Cabin (EAP)': 8, 'TCV (EAP)': 10, 'MRAP': 8, '5 Ton': 22, '2½ Ton': 12, 'Fuel tanker': 2, 'Recovery vehicle': 3, 'Ambulance': 4 };
+  const SEATS = { 'S/D Cabin (EAP)': 8, 'TCV (EAP)': 10, 'MRAP': 8, '5 Ton': 22, '2½ Ton': 12, 'Fuel tanker': 2, 'Recovery vehicle': 3, 'Ambulance': 4, 'HMT (civil)': 1 };
   const SOFT_SKIN = ['5 Ton', '2½ Ton', 'Fuel tanker'];          // not armour-plated
-  const HEAVY = ['5 Ton', '2½ Ton', 'Fuel tanker', 'Recovery vehicle', 'TCV (EAP)', 'MRAP']; // heavy-vehicle speed limit applies
+  const HEAVY = ['5 Ton', '2½ Ton', 'Fuel tanker', 'Recovery vehicle', 'TCV (EAP)', 'MRAP', 'HMT (civil)']; // heavy-vehicle speed limit applies
   const seatsOf = v => (v.type === 'S/D Cabin (EAP)' && v.jammer) ? 6 : (SEATS[v.type] || 8);
   // 1 jammer vehicle in every 3: vehicles 2, 5, 8, ... (SOP order: lead, WB-300, 3rd, 4th, WB-300, 6th), topped up at the tail if needed
   // Movement SOP settings in one place. Values marked (set locally) are placeholders: put your own SOP figures here.
@@ -153,13 +153,28 @@ var SIM = (function () {
     packets: { types: ['WRD', 'Rearward'], count: 3, minPerPacket: 2 }, // WRD and rearward convoys move in 3 packets
     sanctionDays: { intra: 1, inter: 2 }, // request submitted this many days before the move (set locally)
     holdings: { 'WB-300': 12, 'MP-300': 2, EAP: 24, dogs: 4 }, // per brigade (set locally)
-    control: ['Movement Control (Div)', 'Bde MOVCON', 'Unit MOVCON (convoy commander)'] };
+    control: ['Movement Control (Div)', 'Bde MOVCON', 'Unit MOVCON (convoy commander)'],
+    // sanction chain: outside the brigade's area unit -> brigade -> division; inside it unit -> brigade (times on the day before the move)
+    sanctionChain: { inter: [['Unit / Wing HQ', 15 * 60], ['Bde HQ', 17 * 60], ['Div HQ', 21 * 60]], intra: [['Unit / Wing HQ', 19 * 60], ['Bde HQ', 21 * 60]] }, rearwardSanctionDays: 2,
+    hub: { name: 'Juniper', label: 'Central Camp' }, rear: { name: 'Southmere', label: 'Cantonment' }, wrdDay: 'Sat 6 Dec',
+    firstLight: { winter: 6 * 60 + 15, summer: 5 * 60 + 15 },
+    // leave articulation for one WRD (about 2000 people): W-day emergencies only, then 30 / 35 / 35 % from the cantonment, 07:00-16:00
+    leave: { total: 2000, emergPerBde: 10, phases: [['W', 'WRD day', 'Emergency cases only (max 10 per brigade)', 0], ['W+1', 'Day after', '30 % of troops, 07:00-16:00, 60-70 people an hour', 0.30], ['W+2', '2nd day', '35 % of troops', 0.35], ['W+3', '3rd day', 'remaining 35 %', 0.35]] },
+    // readiness by brigade (synthetic figures; set locally from the real state)
+    readiness: { 'BDE-A': { WB: 24, MP: 16, unfitWB: 3, unfitMP: 2, SC: 16, DC: 24, TCV: 12, AESD: 3, TD: 1 }, 'BDE-B': { WB: 28, MP: 20, unfitWB: 4, unfitMP: 1, SC: 18, DC: 26, TCV: 14, AESD: 2, TD: 1 },
+      'BDE-C': { WB: 22, MP: 18, unfitWB: 2, unfitMP: 3, SC: 14, DC: 20, TCV: 10, AESD: 3, TD: 0 }, 'BDE-D': { WB: 26, MP: 22, unfitWB: 5, unfitMP: 2, SC: 17, DC: 22, TCV: 13, AESD: 2, TD: 2 } },
+    gateItems: { helmet: 'Troops without helmets', doors: 'Back doors not closed properly', overload: 'Overloading of troops in vehicles', lineup: 'Convoy not lined up in order in the ground', mpmed: 'WRD without MP / medical cover' } };
+  // WRD / rearward convoys: packet 1 manpower (every vehicle under jammer cover), packet 2 soft-skin (jammer vehicle at head and tail),
+  // packet 3 civil HMTs (no jammer cover, moves after BD) closed by the 2nd commander's S/D Cabin
+  function wrdLayout(n) { const n3 = Math.max(2, Math.round(n * 0.2)), n2 = Math.max(3, Math.round(n * 0.3)); return { n1: n - n2 - n3, n2, n3 }; }
   // packets: [{ k, a, b }] with 1-based vehicle numbers; one packet for a normal convoy, 2 above 15 vehicles, 3 for WRD / rearward
   function packetsOf(n, movType) {
-    const k = SOP_CFG.packets.types.includes(movType) ? SOP_CFG.packets.count : n > 15 ? 2 : 1;
+    if (SOP_CFG.packets.types.includes(movType)) { const w = wrdLayout(n); const out = []; let a = 1; [['man', w.n1], ['soft', w.n2], ['hmt', w.n3]].forEach(([kind, sz], i) => { if (sz > 0) { out.push({ k: i + 1, a, b: a + sz - 1, kind }); a += sz; } }); return out; }
+    const k = n > 15 ? 2 : 1;
     const out = []; let a = 1; for (let p = 0; p < k; p++) { const sz = Math.floor(n / k) + (p < n % k ? 1 : 0); if (sz <= 0) continue; out.push({ k: p + 1, a, b: a + sz - 1 }); a += sz; } return out; }
   function defJammers(n, pk) {
     const j = {};
+    if (pk && pk[0] && pk[0].kind) { for (const p of pk) { if (p.kind === 'man') { let last = -9; for (let i = p.a + 1; i <= p.b; i += 3) { j[i] = 'WB-300'; last = i; } if (p.b - last > 1) j[p.b] = 'WB-300'; if (p.a === p.b) j[p.a] = 'WB-300'; } else if (p.kind === 'soft') { j[p.a] = 'WB-300'; j[p.b] = 'WB-300'; } } return j; }
     if (pk && pk.length > 1) { for (const p of pk) { const sz = p.b - p.a + 1, need = Math.ceil(sz / 3); let c = 0; for (let i = p.a + 1; i <= p.b; i += 3) { j[i] = 'WB-300'; c++; } if (c < need) j[p.b] = 'WB-300'; if (sz === 1) j[p.a] = 'WB-300'; } return j; }
     let c = 0; for (let i = 2; i <= n; i += 3) { j[i] = 'WB-300'; c++; } if (c < Math.ceil(n / 3) && !j[n]) j[n] = 'WB-300'; return j; }
   // close time: winter 16:00, summer 18:00; WRD convoys close by 16:30 (or the summer time if later)
@@ -182,10 +197,14 @@ var SIM = (function () {
   /* ---------- plan normalisation ---------- */
   let PLANSEQ = 100;
   function cargoTypeOf(c) { return c === 'Fuel' ? 'Fuel tanker' : c === 'Personnel' ? 'TCV (EAP)' : '5 Ton'; }
-  function defVType(n, i, cargoType, movType) { const j = defJammers(n, packetsOf(n, movType)); const rec = n >= 5 ? (j[n - 1] ? n - 2 : n - 1) : 0; return i === 1 || i === n || j[i] ? 'S/D Cabin (EAP)' : i === rec ? 'Recovery vehicle' : (n >= 7 && i === 4) ? 'Ambulance' : cargoType; }
+  function defVType(n, i, cargoType, movType) { const pks = packetsOf(n, movType); const j = defJammers(n, pks);
+    if (pks[0] && pks[0].kind) { const p = pks.find(q => i >= q.a && i <= q.b) || pks[0];
+      if (p.kind === 'man') { let amb = -1; for (let q = Math.min(p.b, p.a + 3); q > p.a; q--) if (!j[q]) { amb = q; break; } return i === p.a || j[i] ? 'S/D Cabin (EAP)' : (movType === 'WRD' && i === amb) ? 'Ambulance' : 'TCV (EAP)'; }
+      if (p.kind === 'soft') return i === p.a || i === p.b ? 'S/D Cabin (EAP)' : (i === p.b - 1 && p.b - p.a >= 3) ? 'Recovery vehicle' : '5 Ton';
+      return i === n ? 'S/D Cabin (EAP)' : 'HMT (civil)'; } const rec = n >= 5 ? (j[n - 1] ? n - 2 : n - 1) : 0; return i === 1 || i === n || j[i] ? 'S/D Cabin (EAP)' : i === rec ? 'Recovery vehicle' : (n >= 7 && i === 4) ? 'Ambulance' : cargoType; }
   function reassignCrew(P) { const n = P.vehicles.length; const pk = packetsOf(n, P.movType); const a = assignCrew(P.crew, n, P.vehicles.map(v => v.type), P.c1Id, P.c2Id, P.jammers || defJammers(n, pk)); seatPacketCdrs(a, pk, [P.pkt2Id, P.pkt3Id]); P.vehicles.forEach((v, i) => { v.dId = a[i].dId; v.cId = a[i].cId; v.pIds = a[i].pIds; }); }
   function seatPacketCdrs(a, pk, ids) {
-    pk.slice(1).forEach((p, j) => { const id = ids[j]; const ti = p.a - 1; if (!id || !a[ti] || ti === a.length - 1 || a[ti].cId === id) return;
+    pk.slice(1).filter(p => p.kind !== 'hmt').forEach((p, j) => { const id = ids[j]; const ti = p.a - 1; if (!id || !a[ti] || ti === a.length - 1 || a[ti].cId === id) return;
       const cur = a.findIndex(o => o.cId === id), curP = a.findIndex(o => o.pIds.includes(id)), curD = a.findIndex(o => o.dId === id); const old = a[ti].cId;
       if (cur >= 0 && cur !== 0 && cur !== a.length - 1) { a[cur].cId = old; a[ti].cId = id; }
       else if (curD >= 0 && old) { a[curD].dId = old; a[ti].cId = id; }
@@ -228,13 +247,13 @@ var SIM = (function () {
     P.c1Id = P.c1Id || P.crew.cdr.id; P.c2Id = P.c2Id || P.crew.cdr2.id;
     { const pk = packetsOf(P.vehicles.length, P.movType); if (pk.length > 1) { const pool = P.crew.members.filter(m => m.id !== P.c1Id && m.id !== P.c2Id && (RANKS[m.rank] || 0) >= 1).sort((x, y) => (RANKS[y.rank] || 0) - (RANKS[x.rank] || 0)); const taken = new Set([P.pkt2Id, P.pkt3Id].filter(Boolean));
       const nx = () => { const m = pool.find(x => !taken.has(x.id)); if (m) taken.add(m.id); return m ? m.id : null; };
-      if (!P.pkt2Id) P.pkt2Id = nx(); if (pk.length > 2 && !P.pkt3Id) P.pkt3Id = nx(); } }
+      const need = pk.filter(p => p.kind !== 'hmt').length - 1; if (need >= 1 && !P.pkt2Id) P.pkt2Id = nx(); if (need >= 2 && !P.pkt3Id) P.pkt3Id = nx(); } }
     reassignCrew(P);
     const mName = id => { const m = id && P.crew.members.find(x => x.id === id); return m ? m.rank + ' ' + m.name : '(not assigned)'; };
     Object.defineProperty(P, 'cmd1', { get: () => mName(P.c1Id), set: () => {}, configurable: true });
     Object.defineProperty(P, 'cmd2', { get: () => mName(P.c2Id), set: () => {}, configurable: true });
     P.vehicles.forEach((v, i) => { v.role = i === 0 ? '1st commander' : i === P.vehicles.length - 1 ? '2nd commander' : '';
-      Object.defineProperty(v, 'driver', { get: () => mName(v.dId), set: () => {}, configurable: true, enumerable: true });
+      Object.defineProperty(v, 'driver', { get: () => v.type === 'HMT (civil)' ? 'Civil driver (no military marking)' : mName(v.dId), set: () => {}, configurable: true, enumerable: true });
       Object.defineProperty(v, 'vcdr', { get: () => mName(i === 0 ? P.c1Id : i === P.vehicles.length - 1 ? P.c2Id : v.cId), set: () => {}, configurable: true, enumerable: true });
       Object.defineProperty(v, 'crew', { get: () => (v.dId ? 1 : 0) + ((i === 0 ? P.c1Id : i === P.vehicles.length - 1 ? P.c2Id : v.cId) ? 1 : 0) + v.pIds.length, set: () => {}, configurable: true, enumerable: true });
       const sp = VSPEC[v.type] || VSPEC['5 Ton']; v.tankL = sp[0]; v.l100 = sp[1]; if (v.fuelStart == null) v.fuelStart = 95; });
@@ -247,8 +266,8 @@ var SIM = (function () {
     if (P.rules.closeAuto !== false) P.rules.closeBy = sopClose(P.movType, P.rules);
     if (!P.date || !SOP_CFG.week.includes(P.date)) P.dateIdx = SOP_CFG.today; else P.dateIdx = SOP_CFG.week.indexOf(P.date);
     if (P.lmgV == null) P.lmgV = 1;
-    if (!P.pre) P.pre = { eme: true, brief: true, comms: true, bpj: true };
-    if (P.movType === 'Rearward') { if (P.police === undefined) P.police = true; if (P.leaveN == null) P.leaveN = 0; }
+    if (!P.pre) P.pre = { eme: true, brief: true, comms: true, bpj: true, cdr: true };
+    if (P.movType === 'Rearward' && P.police === undefined) P.police = true; if (P.movType !== 'WRD') P.leaveN = 0; else if (P.leaveN == null) P.leaveN = 0;
     if (P.script && P.script.fuel) for (const f of P.script.fuel) { const v = P.vehicles[f.vehicle - 1]; if (v && f.start != null) v.fuelStart = f.start; }
     if (P.recovery === undefined) { const r = P.vehicles.find(v => v.type === 'Recovery vehicle'); P.recovery = r ? r.n : 0; }
     if (!P.callsign) P.callsign = 'BLUE ' + P.id.replace(/\D/g, ''); if (!P.medical) P.medical = P.brigade.base;
@@ -277,7 +296,7 @@ var SIM = (function () {
     const spanT = (s0, s1) => Math.abs(s1 - s0) < 1 ? 0 : travelMin(span(s0, s1));
     const need = sharedBD ? tTo + spanT(0, Math.max(...P.units.map(u => u.a))) + 2 * P.units.length + Math.max(...P.units.map(u => (u.b - u.a) / 120)) + 30 + spanT(0, L) + tTo + 10
       : Math.max(...P.units.map(u => (u.laterBy || 0) + geo[u.id].tin + (u.b - u.a) / 120 + 30 + geo[u.id].tout + 10));
-    const t0 = Math.max(tStart || 0, DAY0 + 10, Math.min(5 * 60, depPlan - need));
+    const t0 = Math.max(tStart || 0, DAY0 + 10, Math.min(6 * 60 + 15, depPlan - need));
 
     /* ----- units: move out, clear their area, place pickets, return to the brigade ----- */
     const unitInfo = {};
@@ -288,9 +307,9 @@ var SIM = (function () {
       let t = tx.path(t0, toStart); let sCur = 0; const drop = {};
       for (const u of order) { if (u.a > sCur + 1) { t = tx.path(t, span(sCur, u.a)); sCur = u.a; } const p = tx.last(); t = tx.hold(t, t + 2, p[0], p[1]); drop[u.id] = t; }
       // teams clear on foot; each picket goes up as the clearance passes it
-      const tDoneT = depPlan - 10 - (spanT(0, L) + tTo) - 30;
+      const tDoneT = Math.min(depPlan - 10 - (spanT(0, L) + tTo) - 30, rules.bdClearBy - 35); // BD done before the SOP time
       for (const u of P.units) {
-        const tArr = drop[u.id]; let pace = clamp((u.b - u.a) / Math.max(30, tDoneT - tArr), 50, 300);
+        const tArr = drop[u.id]; let pace = clamp((u.b - u.a) / Math.max(30, tDoneT - tArr), 15, 300);
         if (ss.lateTeam && ss.lateTeam.team === u.teamKey) pace = ss.lateTeam.clearAt ? (u.b - u.a) / Math.max(30, ss.lateTeam.clearAt - 25 - tArr) : pace * ss.lateTeam.factor;
         const clearT = s => tArr + (s - u.a) / pace; const tClear = clearT(u.b);
         const pkPos = P.pickets.filter(k => k.unit === u.id).map(k => clearT(clamp(k.s, u.a, u.b)) + 25);
@@ -587,6 +606,31 @@ var SIM = (function () {
       }
       { const tr = T.tracks[P.id + ':V1']; const lf = tr.lastFix(t); if (t - lf >= rules.gpsStaleMin) { const p = tr.at(lf); openA('R5', lf + rules.gpsStaleMin, { sev: 'grey', src: 'GPS status', cat: 'Position not updating', title: 'No new position from ' + P.name + ' since ' + hhmm(lf), body: 'Last known place: km ' + km1(sOf(0, lf)) + '. This is a status, not an alarm: trackers keep recording and send the stored track when the link returns. Ask the brigade for sightings from the pickets.', x: p.x, y: p.y }); } else if (open.R5) closeA('R5', t, 'Positions received again; stored track filled in.'); }
     }
+    { const GS = 'Gate staff (MP/FS)'; const hint = (t, text, o) => ev(t, 'SOP guide', text, Object.assign({ kind: 'hint' }, o || {}));
+      const hubCp = P.checkpoints.find(c => c.hub); const nJ = V.filter(v => v.jammer).length; const pkts = P.packets || [];
+      hint(t0, 'BD teams are leaving ' + P.brigade.base + ' at first light. SOP: the route is cleared and pickets are up by ' + hhmm(rules.bdClearBy) + '; quadcopter surveillance of the route before BD.', { ent: 'bd' });
+      if (T.bdReady) hint(T.bdReady + 1, 'Route cleared and pickets in position at ' + hhmm(T.bdReady) + (T.bdReady <= rules.bdClearBy ? ', within the ' + hhmm(rules.bdClearBy) + ' SOP time.' : ', LATE against the ' + hhmm(rules.bdClearBy) + ' SOP time.'), { sev: T.bdReady <= rules.bdClearBy ? 'info' : 'amber' });
+      if (P.movType === 'WRD') hint(Math.min(depM - 40, rules.wrdReadyBy - 5), 'WRD day. Curfew on the route and its laterals; heavy vehicles stopped since 15:00 yesterday; pre-WRD actions done by 19:00 yesterday. Convoys form up in their WRD grounds by ' + hhmm(rules.wrdReadyBy) + '.');
+      if (!T.postponed) { hint(depM - 36, 'Before moving: EME tests every jammer, the convoy commander checks the movement SOP, briefs drivers and 2nd seaters, and lines the convoy up in order.');
+        // gate check at the base gate
+        const finds = (ss.gate || []).filter(k => SOP_CFG.gateItems[k]); const tg = depM - 6;
+        ev(tg, GS, 'Gate check at ' + P.from + ': ' + (finds.length ? finds.length + ' finding' + (finds.length > 1 ? 's' : '') + ' (' + finds.map(k => SOP_CFG.gateItems[k]).join('; ') + ')' : 'all items correct — helmets and BPJs, back doors, loading, order, QRF and jammers') + '.', { kind: 'gate', gate: P.from });
+        finds.forEach(k => { const a = alert(tg, { sev: 'amber', src: 'Gate check', level: 'gps', cat: 'Gate check: ' + SOP_CFG.gateItems[k], title: P.name + ' — ' + SOP_CFG.gateItems[k] + ' (gate check at ' + P.from + ')', body: 'Found by the gate staff before release. The convoy commander corrects it before the convoy may leave.', obs: k }); a.closedAt = tg + 4; a.closeText = 'Corrected at the gate before release.'; }); }
+      const dD = T.dep; if (departed) hint(dD + 0.5, P.name + ' is moving. SOP: ' + rules.speedLimit + ' km/h, 50 m between vehicles, ' + (pkts[0] && pkts[0].kind ? 'packet 1 fully under jammer cover, packet 2 jammers at head and tail, packet 3 (HMTs) after BD' : nJ + ' jammer vehicle' + (nJ === 1 ? '' : 's') + ' (1 in every 3)') + ', no overtaking, no stopping to pick up or drop off anyone.');
+      for (const e of T.events.filter(x => x.kind === 'gps' && x.cp)) { const cp = P.checkpoints.find(c => c.id === e.cp); if (!cp) continue;
+        if (cp.hub) { ev(e.t + 0.5, GS, SOP_CFG.hub.label + ' gate: ' + P.name + ' entered with ' + n + ' vehicles. Entry logged.', { kind: 'gate', gate: SOP_CFG.hub.label, hubIn: true });
+          ev(e.t + cp.halt, GS, SOP_CFG.hub.label + ' gate: ' + P.name + ' left after ' + cp.halt + ' min. Exit logged.', { kind: 'gate', gate: SOP_CFG.hub.label, hubOut: true, stay: cp.halt }); }
+        else ev(e.t + 0.4, 'Camera operator', 'Camera (PTZ) at ' + cp.id + ' ' + cp.name + ': ' + P.name + ' seen passing, ' + n + ' vehicles in order, spacing about 50 m.', { kind: 'cam' }); }
+      if (arrivedAll) { ev(arrivedAll + 0.5, GS, 'Gate at ' + P.to + ': ' + P.name + ' in, all ' + n + ' vehicles. Entry logged.', { kind: 'gate', gate: P.to });
+        hint(arrivedAll + 1, 'Movement closed at ' + hhmm(arrivedAll) + (arrivedAll <= rules.closeBy ? ', before the ' + hhmm(rules.closeBy) + ' close time.' : ', AFTER the ' + hhmm(rules.closeBy) + ' close time.'), { sev: arrivedAll <= rules.closeBy ? 'info' : 'amber' }); }
+      if (departed && !T.cancel && (arrivedAll == null || arrivedAll > rules.closeBy - 30) && dD < rules.closeBy - 30) hint(rules.closeBy - 30, 'Close time in 30 minutes (' + hhmm(rules.closeBy) + '). Every movement must be closed by then.', { sev: 'amber' });
+      if (T.cancel) hint(T.cancel.t + 0.5, 'SOP: any non-technical incident cancels the movement at once. The convoy turns round; the last vehicle (2nd commander) now leads.');
+      if (T.postponed) hint(T.postponed.t + 0.5, 'SOP: no convoy may start after the ' + hhmm(rules.cutoff) + ' cut-off. The movement is postponed.');
+      // the far brigade reaches the Central Camp too late to go on: forced halt (one-day WRD challenge)
+      if (ss.forcedHalt && arrivedAll) { const a = alert(arrivedAll + 3, { sev: 'amber', src: 'SOP rule', level: 'gps', cat: 'Forced halt at ' + SOP_CFG.hub.label, title: P.name + ' halts at ' + SOP_CFG.hub.label + ' — cannot go on before the cut-off', body: 'Reached ' + SOP_CFG.hub.label + ' at ' + hhmm(arrivedAll) + '. After the halt it would leave after the ' + hhmm(rules.cutoff) + ' cut-off and could not close by ' + hhmm(rules.closeBy) + ', so it stays for the night and goes on tomorrow after BD.' });
+        a.closedAt = arrivedAll + 30; a.closeText = 'Night halt arranged at ' + SOP_CFG.hub.label + '.';
+        hint(arrivedAll + 4, 'One-day WRD not possible for ' + P.brigade.name + ': distance and BD time against the daylight available. Forced halt at ' + SOP_CFG.hub.label + '.', { sev: 'amber' }); }
+    }
     T.events.sort((a, b) => a.t - b.t); T.alerts.sort((a, b) => a.t - b.t);
     T.t0 = t0; T.unitsBack = Math.max(...P.units.map(u => unitInfo[u.id].back)); T.allClear = Math.max(...P.units.map(u => unitInfo[u.id].tClear));
     return T;
@@ -599,35 +643,41 @@ var SIM = (function () {
     const defs = [
       { id: 'C1', date: 'Mon 1 Dec', name: 'Convoy 1', title: 'Routine supply run', scenario: 'normal', blurb: 'Rations and stores to Juniper. Everything goes to plan: teams clear, pickets go up, the convoy arrives and the pickets are collected.', bde: 'BDE-A', stops: ['Base Falcon', 'Ashford', 'Millbrook', 'Juniper'], dep: 7 * 60 + 30, n: 8, cargo: 'Rations and stores', pk: 5, cps: [0.36, 0.7] },
       { id: 'C2', date: 'Mon 1 Dec', name: 'Convoy 2', title: 'Fuel run — firing, cancelled', scenario: 'attack', blurb: 'A picket reports firing on the fuel convoy in the mountains. The movement is cancelled at once and the whole convoy turns round and goes back to Base Hawk.', bde: 'BDE-B', stops: ['Base Hawk', 'Juniper', 'Redcliff', 'Highmoor', 'Eagle Rock'], dep: 8 * 60, n: 7, cargo: 'Fuel', pk: 6, cps: [0.3, 0.68], script: { incident: { at: 0.46, cat: 'Firing / attack', kind: 'attack' } } },
-      { id: 'C3', date: 'Mon 1 Dec', name: 'Convoy 3', title: 'Troop move — silent picket', scenario: 'picket', blurb: 'On a long 56 km route one picket stops answering its wireless phone. The brigade sends BD Team B to check; the convoy still reaches Pinecrest.', bde: 'BDE-C', stops: ['Base Owl', 'Willow Bend', 'Cedar Hollow', 'Pinecrest'], dep: 8 * 60 + 15, n: 8, cargo: 'Personnel', units: 3, pk: 5, cps: [0.33, 0.66], script: { picketSilent: { pk: 'PK3' } } },
+      { id: 'C3', date: 'Sat 6 Dec', name: 'Convoy 3', title: 'WRD — through the Central Camp, silent picket', scenario: 'picket', blurb: 'Brigade C\'s WRD in 3 packets with a leave party. It halts at the Central Camp (gate entry and exit logged) and goes on to the Cantonment. One picket stops answering its wireless phone; BD Team B checks on it.', bde: 'BDE-C', stops: ['Base Owl', 'Willow Bend', 'Juniper', 'Southmere'], leave: 40, hub: 1, dep: 8 * 60 + 15, n: 12, cargo: 'Personnel', units: 3, pk: 5, cps: [0.33, 0.66], script: { picketSilent: { pk: 'PK3' } } },
       { id: 'C4', date: 'Mon 1 Dec', name: 'Convoy 4', title: 'Medical stores — lead engine fault', scenario: 'leadstop', blurb: 'The 1st commander\'s vehicle overheats between checkpoints and the whole convoy stops behind it. Technical, so it is fixed and the convoy carries on.', bde: 'BDE-D', stops: ['Base Raven', 'Larkspur', 'Granite Falls', 'Eastgate'], dep: 8 * 60 + 45, n: 5, cargo: 'Medical stores', units: 3, pk: 4, cps: [0.35, 0.72], script: { leadStop: { at: 0.55, min: 14 } } },
       { id: 'C5', date: 'Mon 1 Dec', name: 'Convoy 5', title: 'Engineer stores — burst tyre', scenario: 'tailstop', blurb: 'The last vehicle (2nd commander) has a burst tyre on the off-road stretch while the rest drive on. Technical: the tyre is changed and it rejoins at the checkpoint.', bde: 'BDE-B', stops: ['Base Heron', 'Kestrel', 'Bramble', { x: 26027, y: 24176, straight: true }, 'Thornfield'], dep: 9 * 60, n: 6, cargo: 'Engineer stores', pk: 5, cps: [0.33, 0.62], script: { tailStop: { at: 0.4, min: 22 } } },
       { id: 'C6', date: 'Mon 1 Dec', name: 'Convoy 6', title: 'Ammunition — suspicious object, cancelled', scenario: 'object', blurb: 'A picket reports a suspicious object ahead of the convoy in an area already cleared. The movement is cancelled and the convoy goes back to Base Kite; a BD team deals with the object.', bde: 'BDE-D', stops: ['Base Kite', 'Eagle Rock', 'Thornfield', 'Summit Post'], dep: 9 * 60 + 20, n: 5, cargo: 'Ammunition', units: 3, pk: 4, cps: [0.3, 0.62], script: { incident: { at: 0.22, objAt: 0.4, cat: 'Suspicious object', kind: 'object' } } },
       { id: 'C7', date: 'Mon 1 Dec', name: 'Convoy 7', title: 'Mixed stores — GPS lost in the valley', scenario: 'gps', blurb: 'The trackers lose their link for a stretch. Pickets confirm sightings, the commanders\' messages wait in the vehicles, and the stored track arrives when the link returns.', bde: 'BDE-A', stops: ['Base Crane', 'Southmere', 'Granite Falls', 'Eastgate'], dep: 9 * 60 + 40, n: 6, cargo: 'Mixed', pk: 5, cps: [0.34, 0.68], script: { gpsSilent: { from: 0.3, to: 0.66 } } },
       { id: 'C8', date: 'Tue 2 Dec', name: 'Convoy 8', title: 'Ration run — breakdown and tow', scenario: 'breakdown', blurb: 'Vehicle 3 breaks down (gearbox). The 2nd commander stays with it and the recovery vehicle tows it; the rest carry on and regroup at the checkpoint. Technical, so no cancellation.', bde: 'BDE-A', stops: ['Base Falcon', 'Ashford', 'Southmere', 'Stonebridge'], dep: 8 * 60, n: 6, cargo: 'Rations and stores', pk: 5, cps: [0.3, 0.66], script: { disable: { at: 0.45, vehicle: 3, min: 30 } } },
       { id: 'C9', date: 'Tue 2 Dec', name: 'Convoy 9', title: 'Fuel run — leaking tank and hard braking', scenario: 'driver', blurb: 'One tanker starts losing fuel and its fuel level drops fast (low-fuel alerts). Another driver brakes hard three times, speeds to catch up and tries to overtake (sudden-braking, over-speed and overtaking alerts). Technical, so the convoy carries on.', bde: 'BDE-B', stops: ['Base Hawk', 'Juniper', 'Stonebridge', 'Millbrook'], dep: 8 * 60 + 30, n: 7, cargo: 'Fuel', pk: 5, cps: [0.35, 0.7], script: { leak: { vehicle: 3, at: 0.12, lpm: 3 }, fuel: [{ vehicle: 3, start: 42 }], harsh: [{ vehicle: 5, at: 0.25 }, { vehicle: 5, at: 0.4 }, { vehicle: 5, at: 0.55 }], speeder: { vehicle: 5, factor: 1.45 }, overtake: { vehicle: 5 } } },
-      { id: 'C10', date: 'Tue 2 Dec', name: 'Convoy 10', title: 'Rearward move — landslide, cancelled', scenario: 'landslide', blurb: 'A rearward move carrying a leave party, in 3 packets with a police patrol on the route. A landslide blocks the road ahead. "Road blocked" cancels the movement, so the convoy turns round and goes back to Base Owl.', bde: 'BDE-C', stops: ['Base Owl', 'Willow Bend', 'Millbrook', 'Ashford'], dep: 9 * 60, n: 8, cargo: 'Personnel', units: 3, pk: 4, cps: [0.35, 0.7], script: { incident: { at: 0.3, objAt: 0.5, cat: 'Road blocked', kind: 'landslide' } } },
+      { id: 'C10', date: 'Tue 2 Dec', name: 'Convoy 10', title: 'Rearward move — landslide, cancelled', scenario: 'landslide', blurb: 'A rearward move (no leave party: leave goes only with a WRD), in 3 packets with a police patrol on the route. A landslide blocks the road ahead. "Road blocked" cancels the movement, so the convoy turns round and goes back to Base Owl.', bde: 'BDE-C', stops: ['Base Owl', 'Willow Bend', 'Millbrook', 'Ashford'], dep: 9 * 60, n: 8, cargo: 'Personnel', units: 3, pk: 4, cps: [0.35, 0.7], script: { incident: { at: 0.3, objAt: 0.5, cat: 'Road blocked', kind: 'landslide' } } },
       { id: 'C11', date: 'Tue 2 Dec', name: 'Convoy 11', title: 'Medical stores — BD Team C late, departure held', scenario: 'late', blurb: 'BD Team C is slower clearing its area. The brigade holds the convoy at Base Raven until BD Team C is back, then releases it late. On the way vehicle 3 stops to drop off a soldier (not allowed by the SOP). The convoy arrives behind schedule.', bde: 'BDE-D', stops: ['Base Raven', 'Larkspur', 'Redcliff', 'Highmoor'], dep: 8 * 60 + 15, n: 5, cargo: 'Medical stores', units: 3, pk: 4, cps: [0.33, 0.66], script: { lateTeam: { team: 'C', factor: 0.55 }, drop: { vehicle: 3, at: 0.5, min: 5 } } },
       { id: 'C12', date: 'Tue 2 Dec', name: 'Convoy 12', title: 'Ammunition — accident with injury, cancelled', scenario: 'accident', blurb: 'A vehicle slides off the road edge and its driver is hurt. "Someone hurt" cancels the movement; the injured driver goes in the ambulance and the convoy returns to Base Kite.', bde: 'BDE-D', stops: ['Base Kite', 'Eagle Rock', 'Fox Pass'], dep: 9 * 60 + 15, n: 7, cargo: 'Ammunition', pk: 4, cps: [0.4, 0.75], script: { incident: { at: 0.5, cat: 'Someone hurt', kind: 'accident', by: 'convoy', vehicle: 3 } } },
       { id: 'C13', date: 'Wed 3 Dec', name: 'Convoy 13', title: 'Large convoy — 18 vehicles in 2 packets', scenario: 'normal', blurb: 'More than 15 vehicles, so the convoy moves in 2 packets with a 2nd packet commander, under a Maj. Jammer cover in both packets, one vehicle with an MP-300. Runs to plan.', bde: 'BDE-B', stops: ['Base Hawk', 'Juniper', 'Stonebridge'], dep: 8 * 60 + 30, n: 18, cargo: 'Rations and stores', crew: '3', pk: 5, cps: [0.35, 0.7], mp300: 5 },
       { id: 'C14', date: 'Wed 3 Dec', name: 'Convoy 14', title: 'Engineer stores — BD late, after 10:30', scenario: 'bdlate', blurb: 'BD Team B finds a suspected IED in its area and is late. BD and pickets are not clear by 10:30 (SOP alert) and the convoy is held until the team is back, then released.', bde: 'BDE-C', stops: ['Base Owl', 'Willow Bend', 'Millbrook'], dep: 10 * 60 + 40, n: 6, cargo: 'Engineer stores', units: 3, pk: 4, cps: [0.4, 0.75], script: { lateTeam: { team: 'B', clearAt: 11 * 60 + 15, find: true } } },
       { id: 'C15', date: 'Thu 4 Dec', name: 'Convoy 15', title: 'Ammunition — held past the cut-off, postponed', scenario: 'postponed', blurb: 'BD Team C finds a suspected IED late in the day. The convoy is held, the 15:00 cut-off passes before the team is back, and the movement is postponed: the convoy never leaves the base.', bde: 'BDE-D', stops: ['Base Raven', 'Larkspur', 'Granite Falls'], dep: 14 * 60 + 15, n: 5, cargo: 'Ammunition', units: 3, pk: 4, cps: [0.4, 0.72], script: { lateTeam: { team: 'C', clearAt: 15 * 60 + 35, find: true } } },
       { id: 'C16', date: 'Thu 4 Dec', name: 'Convoy 16', title: 'Mixed stores — late start, not closed by 16:00', scenario: 'notclosed', blurb: 'Released at 14:40 on a long mountain route at 40 km/h. It is still on the road at the 16:00 close time (SOP alert) and arrives after it.', bde: 'BDE-A', stops: ['Base Falcon', 'Ashford', 'Millbrook', 'Juniper', 'Redcliff', 'Highmoor'], dep: 14 * 60 + 40, n: 6, cargo: 'Mixed', pk: 5, cps: [0.3, 0.6, 0.85] },
+      { id: 'C18', date: 'Sat 6 Dec', name: 'Convoy 18', title: 'WRD — bypasses the Central Camp', scenario: 'normal', blurb: 'Brigade A\'s WRD goes straight to the Cantonment without passing the Central Camp. The gate check finds the convoy not lined up in order; it is corrected before release.', bde: 'BDE-A', stops: ['Base Falcon', 'Ashford', 'Southmere'], dep: 640, n: 10, cargo: 'Personnel', pk: 4, cps: [0.4, 0.75], leave: 24 },
+      { id: 'C19', date: 'Sat 6 Dec', name: 'Convoy 19', title: 'WRD — through the Central Camp', scenario: 'normal', blurb: 'Brigade B\'s WRD: 3 packets (manpower under full jammer cover, soft-skin with jammers at head and tail, civil HMTs after BD), a halt at the Central Camp, then on to the Cantonment.', bde: 'BDE-B', stops: ['Base Hawk', 'Juniper', 'Stonebridge', 'Southmere'], dep: 645, n: 10, cargo: 'Personnel', pk: 4, cps: [0.55, 0.8], leave: 26, hub: 1 },
+      { id: 'C20', date: 'Sat 6 Dec', name: 'Convoy 20', title: 'WRD — far brigade, forced halt at the Central Camp', scenario: 'forcedhalt', blurb: 'Brigade D is the farthest from the Cantonment. Long BD clearance (a suspected IED) delays the start; it reaches the Central Camp too late to go on before the cut-off, so it halts there for the night — the one-day WRD problem.', bde: 'BDE-D', stops: ['Base Kite', 'Eagle Rock', 'Redcliff', 'Juniper'], dep: 645, n: 10, cargo: 'Personnel', pk: 5, cps: [0.35, 0.7], leave: 24, script: { lateTeam: { team: 'D', clearAt: 13 * 60 + 20, find: true }, forcedHalt: true } },
       { id: 'C17', date: 'Fri 5 Dec', name: 'Convoy 17', title: 'Emergency move — medical evacuation', scenario: 'emergency', blurb: 'Friday is a no-move day, but emergency movements are allowed. A casualty is moved in an MRAP with the QRF (3 S/D Cabins), commanded by an officer, before the 14:30 QRF cut-off.', bde: 'BDE-A', stops: ['Base Crane', 'Southmere'], dep: 11 * 60, n: 4, cargo: 'Personnel', units: 2, pk: 3, cps: [0.5], mov: 'Emergency', pri: 'Medical evacuation', vtypes: { 3: 'MRAP' } }
     ];
 
     // movement type of each scripted convoy, and which ones go outside their brigade's area (sanctioned by Movement Control)
-    const MOVS = { C3: 'WRD', C10: 'Rearward' }; const INTER = { C2: 1, C6: 1 };
+    const MOVS = { C3: 'WRD', C10: 'Rearward', C18: 'WRD', C19: 'WRD', C20: 'WRD' };
+    const DEP = { C1: 640, C2: 650, C3: 635, C4: 660, C5: 670, C6: 680, C7: 690, C8: 645, C9: 660, C10: 675, C11: 645, C12: 690, C13: 640, C14: 640, C17: 660 };
+    const GATE = { C9: ['helmet'], C11: ['doors'], C13: ['overload'], C18: ['lineup'] }; const INTER = { C2: 1, C6: 1 };
     const plans = [];
     for (const d of defs) {
       NAMESEED = d.id.charCodeAt(1) * 31;
       const stops = d.stops.map(s => typeof s === 'string' ? { x: placeByName(s).x, y: placeByName(s).y, name: s } : s);
       const route = buildRoute(stops); const S = cum(route); const L = S[S.length - 1];
-      const plan = { id: d.id, base: d.stops[0], date: d.date, name: d.name, code: 'MV-' + d.id.slice(1).padStart(2, '0') + '/D', scenario: d.scenario, title: d.title, blurb: d.blurb, brigadeId: d.bde, from: d.stops[0], to: d.stops[d.stops.length - 1], stops, dep: d.dep, cargo: d.cargo, nVehicles: d.n,
-        crewKey: d.crew || (d.date.startsWith('Tue') || d.date.startsWith('Thu') ? '2' : '1'), vtypes: d.vtypes, emPriority: d.pri || undefined, jammers: d.mp300 ? Object.assign(defJammers(d.n, packetsOf(d.n, d.mov || MOVS[d.id] || 'Routine')), { [d.mp300]: 'MP-300' }) : undefined, script: d.script || {}, rules: {}, nUnits: d.units || 4,
+      const plan = { id: d.id, base: d.stops[0], date: d.date, leaveN: d.leave, name: d.name, code: 'MV-' + d.id.slice(1).padStart(2, '0') + '/D', scenario: d.scenario, title: d.title, blurb: d.blurb, brigadeId: d.bde, from: d.stops[0], to: d.stops[d.stops.length - 1], stops, dep: DEP[d.id] || d.dep, cargo: d.cargo, nVehicles: d.n,
+        crewKey: d.crew || (d.date.startsWith('Tue') || d.date.startsWith('Thu') ? '2' : '1'), vtypes: d.vtypes, emPriority: d.pri || undefined, jammers: d.mp300 ? Object.assign(defJammers(d.n, packetsOf(d.n, d.mov || MOVS[d.id] || 'Routine')), { [d.mp300]: 'MP-300' }) : undefined, script: Object.assign({ gate: GATE[d.id] }, d.script || {}), rules: {}, nUnits: d.units || 4,
         checkpoints: d.cps.map(f => { const p = atS(route, S, f * L); const near = W.settlements.filter(s => Math.hypot(s.x - p.x, s.y - p.y) < 1500).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; return { s: f * L, name: near ? near.name : 'Km ' + (f * L / 1000).toFixed(0) + ' post', halt: 10 }; }),
         pickets: [], movType: d.mov || MOVS[d.id] || 'Routine', 
-        sanction: INTER[d.id] ? { extent: 'inter', status: 'approved', by: 'Movement Control' } : undefined, leaveN: d.id === 'C10' ? 14 : undefined };
+        sanction: INTER[d.id] ? { extent: 'inter', status: 'approved', by: 'Movement Control' } : undefined };
+      if (d.hub) { const h = placeByName(SOP_CFG.hub.name); plan.checkpoints.push({ s: nearestS(route, S, h.x, h.y).s, name: SOP_CFG.hub.label, halt: 40, hub: true }); plan.checkpoints = plan.checkpoints.filter(c => c.hub || !plan.checkpoints.some(h2 => h2.hub && Math.abs(h2.s - c.s) < 2500)); }
       for (let i = 0; i < d.pk; i++) { const f = (i + 0.6) / (d.pk + 0.2); const q = pick(route, S, L, f, i % 2 ? 1 : -1); plan.pickets.push({ x: q.x, y: q.y, strength: i === 2 && d.id === 'C1' ? 1 : (3 + (i % 3)) }); }
       finalisePlan(plan); plans.push(plan);
       if (d.scenario === 'picket') plan.script.picketSilent = { pk: 'PK3', from: plan.dep + 25, until: plan.dep + 25 + 105 };
@@ -635,5 +685,5 @@ var SIM = (function () {
     return plans;
   }
 
-  return { SOP_CFG, packetsOf, sopClose, seatPacketCdrs, BD_CATS, CAT_ORDER, SEATS, SOFT_SKIN, HEAVY, seatsOf, defJammers, MOV_TYPES, RANKS, cmdNeed, sopSpeed, teamsOf, crewsOf, resizeGroup, assignCrew, reassignCrew, CREW_KEYS, VSPEC, defVType, cargoTypeOf, TEAM_KEYS, CANCEL_ON, TECHNICAL, hhmm, DAY0, DAY1, cum, atS, nearestS, buildRoute, travelMin, Track, buildTimeline, finalisePlan, scenarioPlans, BRIGADES, DEFAULT_RULES, CARGO, UNIT_STEPS, PK_STEPS, picketMembers, nm, baseByName, placeByName, SPEED, unitAt };
+  return { wrdLayout, SOP_CFG, packetsOf, sopClose, seatPacketCdrs, BD_CATS, CAT_ORDER, SEATS, SOFT_SKIN, HEAVY, seatsOf, defJammers, MOV_TYPES, RANKS, cmdNeed, sopSpeed, teamsOf, crewsOf, resizeGroup, assignCrew, reassignCrew, CREW_KEYS, VSPEC, defVType, cargoTypeOf, TEAM_KEYS, CANCEL_ON, TECHNICAL, hhmm, DAY0, DAY1, cum, atS, nearestS, buildRoute, travelMin, Track, buildTimeline, finalisePlan, scenarioPlans, BRIGADES, DEFAULT_RULES, CARGO, UNIT_STEPS, PK_STEPS, picketMembers, nm, baseByName, placeByName, SPEED, unitAt };
 })();

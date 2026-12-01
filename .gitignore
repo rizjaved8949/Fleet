@@ -22,3 +22,6 @@ _backup/
 *.pptx
 *.ppt
 *.pdf
+
+# local client pack with real names and figures (never commit or deploy)
+assets/js/client-pack.js

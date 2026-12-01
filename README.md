@@ -100,7 +100,20 @@ The login screen fills in these credentials for you.
 
    Movements outside a brigade's area go to Movement Control for **movement sanction** and join the operation once sanctioned. Both dashboards show movement statistics per day against jammer, EAP-vehicle and dog holdings.
 
-   **Demo convoys, one per case.** C1 runs to plan. C2, C6, C10 and C12 are cancelled. C3 is the WRD (3 packets) and C10 the rearward move (police patrol, leave party). C2 and C6 were sanctioned by Movement Control. C9 shows overtaking and C11 a drop-off on the move. C13 has 18 vehicles in 2 packets with an MP-300. In C14 the BD clearance runs past 10:30. C15 is held past the cut-off and postponed. C16 is not closed by 16:00. C17 is an emergency medevac on a Friday. The sanction queue starts with one request waiting (Convoy 18) and one not sanctioned (Convoy 19).
+   **Demo convoys, one per case.** The WRD day (Sat 6 Dec) has C3, C18, C19 and C20: through the Central Camp, bypassing it, and the far brigade's forced halt. C1 runs to plan. C2, C6, C10 and C12 are cancelled. C3 is the WRD (3 packets) and C10 the rearward move (police patrol, leave party). C2 and C6 were sanctioned by Movement Control. C9 shows overtaking and C11 a drop-off on the move. C13 has 18 vehicles in 2 packets with an MP-300. In C14 the BD clearance runs past 10:30. C15 is held past the cut-off and postponed. C16 is not closed by 16:00. C17 is an emergency medevac on a Friday. The sanction queue starts with one request waiting (Convoy 18) and one not sanctioned (Convoy 19).
+
+7. **Control room (Movement Control and brigade dashboards).** Seven tabs, each with a "how to read" hint:
+   - **WRD day**: every brigade's WRD on one timeline (BD, pre-move, the move, the Central Camp halt) against the SOP times, plus the leave tracker (W, W+1, W+2, W+3).
+   - **Feasibility**: will each brigade close in daylight? Season, a shorter BD time and the camp halt change the verdict and the latest safe start.
+   - **TCV what-if**: 10 against up to 15 troops per TCV: TCVs, jammer vehicles, packets, QRFs, column length and fuel.
+   - **Compliance**: the 15 observations seen on the move, counted from GPS rules and gate checks, with a score per brigade and convoy commander; staff can log the rest.
+   - **Readiness**: jammers, EAP vehicles and dogs held against what the WRD day needs.
+   - **BD regime**: team categories with their drill, and every BD area on the planned routes.
+   - **Gates & cameras**: the movement-control organisation, the Central Camp now, and the gate and camera log.
+
+   Every convoy screen opens with **What is happening now**: the phase, the SOP rule in force, the next SOP milestone with a countdown and what to watch for. While the clock runs, **SOP guide**, **gate log** and **camera** notifications explain each step.
+
+   **Client pack.** Real names and figures go in `assets/js/client-pack.js` (copy `client-pack.example.js`). The file is git- and Vercel-ignored and is loaded only when the simulator is opened from this computer (file:// or localhost), so the public site stays synthetic.
 
    The SOP figures live in `SOP_CFG` and `DEFAULT_RULES` at the top of `assets/js/sim.js`. The sanction deadlines and holdings there are placeholders: set them to your own figures.
 
@@ -141,7 +154,9 @@ The login screen fills in these credentials for you.
 │       ├── sim.js          Simulation engine: brigades, teams, convoys, BD transport, pickets, timeline
 │       ├── app-base.js     Base screens: state, convoy screens, field terminals, planner, router, clock
 │       ├── app-ui.js       UI layer: login, dashboards, speed control, notifications, panels, map drawing
-│       └── app-sop.js      Movement SOP layer: SOP checks, movement types, jammers, BD categories, sanction
+│       ├── app-sop.js      Movement SOP layer: SOP checks, movement types, jammers, BD categories, sanction
+│       ├── app-pitch.js    Control room: what-is-happening sign, SOP guide notifications, WRD day, feasibility, TCV what-if, compliance, readiness, BD regime, gates
+│       └── client-pack.example.js  Template for the local-only client pack
 ├── vercel.json             Clean URLs and security headers
 ├── .vercelignore           Files Vercel should not upload
 └── .gitignore

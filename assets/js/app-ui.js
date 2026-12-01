@@ -13,10 +13,10 @@ const MILV = (function () {
   const GR = { base: '#a3a8ad', dark: '#6f757b', light: '#c7cbcf', cover: '#b3b8bd', glass: '#5f6368', tank: '#bfc3c7' };
   const SPEC = {
     'S/D Cabin (EAP)': { k: 'cmd', w: 0.5, m: 5.4 }, 'S/D Cabin (team)': { k: 'cmd', w: 0.5, m: 5.4 },
-    '5 Ton': { k: 'truck', w: 0.4, m: 8.5 }, '2½ Ton': { k: 'truck', w: 0.42, m: 7 }, 'Fuel tanker': { k: 'tanker', w: 0.4, m: 9 }, 'TCV (EAP)': { k: 'apc', w: 0.46, m: 7.5 }, 'MRAP': { k: 'mrap', w: 0.5, m: 7.4 },
+    '5 Ton': { k: 'truck', w: 0.4, m: 8.5 }, '2½ Ton': { k: 'truck', w: 0.42, m: 7 }, 'Fuel tanker': { k: 'tanker', w: 0.4, m: 9 }, 'TCV (EAP)': { k: 'apc', w: 0.46, m: 7.5 }, 'MRAP': { k: 'mrap', w: 0.5, m: 7.4 }, 'HMT (civil)': { k: 'truck', w: 0.42, m: 9.5 },
     'Recovery vehicle': { k: 'recovery', w: 0.42, m: 9.5 }, 'Ambulance': { k: 'amb', w: 0.46, m: 6.2 }, 'Bomb disposal vehicle': { k: 'mrap', w: 0.5, m: 7.4 }
   };
-  const NAMES = { 'S/D Cabin (EAP)': 'S/D Cabin (EAP)', 'S/D Cabin (team)': 'S/D Cabin (team command)', '5 Ton': '5 Ton (soft skin)', '2½ Ton': '2½ Ton (soft skin)', 'Fuel tanker': 'Fuel tanker (soft skin)', 'TCV (EAP)': 'TCV (EAP)', 'MRAP': 'MRAP', 'Recovery vehicle': 'Recovery vehicle', 'Ambulance': 'Ambulance', 'Bomb disposal vehicle': 'BD vehicle (MRAP)' };
+  const NAMES = { 'HMT (civil)': 'HMT (civil, no military marking)', 'S/D Cabin (EAP)': 'S/D Cabin (EAP)', 'S/D Cabin (team)': 'S/D Cabin (team command)', '5 Ton': '5 Ton (soft skin)', '2½ Ton': '2½ Ton (soft skin)', 'Fuel tanker': 'Fuel tanker (soft skin)', 'TCV (EAP)': 'TCV (EAP)', 'MRAP': 'MRAP', 'Recovery vehicle': 'Recovery vehicle', 'Ambulance': 'Ambulance', 'Bomb disposal vehicle': 'BD vehicle (MRAP)' };
   function rr(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   function poly(g, pts) { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); }
   function part(g, fill) { g.fillStyle = fill; g.stroke(); g.fill(); }
