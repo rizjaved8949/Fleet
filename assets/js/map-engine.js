@@ -85,10 +85,29 @@ var MAPENG = (function () {
   const CACHE = new Map(); const QUEUE = new Map(); const LISTENERS = new Set(); let MAXC = 700;
   const tkey = (s, z, x, y) => s + '/' + z + '/' + x + '/' + y;
   function getTile(style, z, tx, ty, prio) { const k = tkey(style, z, tx, ty); const c = CACHE.get(k); if (c) { CACHE.delete(k); CACHE.set(k, c); return c; } if (!QUEUE.has(k) || QUEUE.get(k).prio > prio) QUEUE.set(k, { style, z, tx, ty, prio }); return null; }
-  function pump(budget) { if (!QUEUE.size) return false; const t0 = performance.now(); const items = [...QUEUE.values()].sort((a, b) => a.prio - b.prio); let done = 0;
-    for (const it of items) { if (performance.now() - t0 > budget && done) break; const k = tkey(it.style, it.z, it.tx, it.ty); QUEUE.delete(k); CACHE.set(k, renderTile(it.style, it.z, it.tx, it.ty)); done++; if (CACHE.size > MAXC) CACHE.delete(CACHE.keys().next().value); }
-    if (QUEUE.size > 400) { const keep = [...QUEUE.values()].sort((a, b) => a.prio - b.prio).slice(0, 200); QUEUE.clear(); for (const it of keep) QUEUE.set(tkey(it.style, it.z, it.tx, it.ty), it); }
-    for (const f of LISTENERS) f(); return true; }
+  // Rasterising one 256x256 tile is 65k pixels of JavaScript, so this is the most expensive thing the engine does and it has
+  // to be rationed. Two things used to make it worse than the ration suggests: the whole queue (up to 400 waiting tiles) was
+  // copied and sorted on every single frame even when only one tile was rendered, and the budget left almost nothing of a
+  // 16.7 ms frame for drawing. Pick the nearest tiles by scanning for the lowest priority instead of sorting, and keep the
+  // budget well inside one frame: tiles fill in a touch more gradually, and panning and the convoy animation stay smooth.
+  function pump(budget) {
+    if (!QUEUE.size) return false;
+    const t0 = performance.now(); let done = 0;
+    while (QUEUE.size) {
+      if (done && performance.now() - t0 > budget) break;
+      let bk = null, bi = null;                              // lowest priority (nearest the middle of the view)
+      for (const [k, it] of QUEUE) if (bi === null || it.prio < bi.prio) { bk = k; bi = it; }
+      QUEUE.delete(bk);
+      CACHE.set(bk, renderTile(bi.style, bi.z, bi.tx, bi.ty));
+      done++;
+      if (CACHE.size > MAXC) CACHE.delete(CACHE.keys().next().value);
+    }
+    if (QUEUE.size > 400) {                                  // a long pan queues far more than is worth keeping
+      const keep = [...QUEUE.values()].sort((a, b) => a.prio - b.prio).slice(0, 200);
+      QUEUE.clear(); for (const it of keep) QUEUE.set(tkey(it.style, it.z, it.tx, it.ty), it);
+    }
+    for (const f of LISTENERS) f(); return true;
+  }
   function renderTile(style, z, tx, ty) {
     const S = STY[style]; const mpp = mppOf(z); const span = TS * mpp; const x0 = tx * span, yT = (ty + 1) * span;
     const cv = document.createElement('canvas'); cv.width = cv.height = TS; const g = cv.getContext('2d'); const img = g.createImageData(TS, TS); const D = img.data;
@@ -378,7 +397,9 @@ var MAPENG = (function () {
 
   // global loop
   const VIEWS = new Set();
-  function loop() { pump(14); for (const v of VIEWS) { if (v.host.isConnected && v.host.offsetParent !== null) v.frame(); } requestAnimationFrame(loop); }
+  // 7 ms of tile work leaves the rest of a 60 Hz frame for drawing the map and the convoys; 14 ms left about 2 ms and the
+  // whole page stuttered whenever tiles were queued, which is every pan, zoom and change of map style.
+  function loop() { pump(7); for (const v of VIEWS) { if (v.host.isConnected && v.host.offsetParent !== null) v.frame(); } requestAnimationFrame(loop); }
   function start() { requestAnimationFrame(loop); }
   function markAll() { for (const v of VIEWS) v.dirtyO = true; }
 
