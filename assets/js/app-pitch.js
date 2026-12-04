@@ -49,10 +49,11 @@ convoyNowHTML = (orig => function (P, now, c) { return signHTML(P, now) + orig(P
 cstate = (orig => function (P, now) { const c = orig(P, now); const T = TLof(P.id); if (P.script && P.script.forcedHalt && T && T.arrived && now >= T.arrived) { c.status = 'Night halt at ' + CFG().hub.label; c.col = 'amber'; } return c; })(cstate);
 
 /* ---------- control room ---------- */
-const CR = { tab: 'wrd', tcv: 15, troops: 2000, pkt: 15, season: 'winter', cut: 0, halt: 40, obs: [] };
+const CR = { tab: 'move', mvDay: null, tcv: 15, troops: 2000, pkt: 15, season: 'winter', cut: 0, halt: 40, obs: [] };
 try { const t = localStorage.getItem('crTab'); if (t) CR.tab = t; } catch (e) {}
-const CR_TABS = [['wrd', 'WRD day'], ['feas', 'Feasibility'], ['tcv', 'TCV what-if'], ['comp', 'Compliance'], ['ready', 'Readiness'], ['bd', 'BD regime'], ['gate', 'Gates & cameras']];
+const CR_TABS = [['move', 'Movements'], ['wrd', 'WRD day'], ['feas', 'Feasibility'], ['tcv', 'TCV what-if'], ['comp', 'Compliance'], ['ready', 'Readiness'], ['bd', 'BD regime'], ['gate', 'Gates & cameras']];
 const CR_HINT = {
+  move: 'What moves each day: convoys, people (crew and leave party) and vehicles per brigade, from which base to where. Pick a day, or All days for the week.',
   wrd: 'One row per brigade WRD on ' + 'the WRD day' + '. Bars show BD clearance, waiting and the move; the gold line is each convoy’s own clock. The leave tracker follows the ~2000 people who go on leave with this WRD.',
   feas: 'Will each brigade close in daylight? Distance, BD time, the Central Camp halt and the cut-offs give a verdict and the latest safe start. Try summer, or a shorter BD time, to see what fixes the far brigade.',
   tcv: 'What the new rule (10 troops per TCV) costs against 15 per TCV: vehicles, jammer vehicles, packets, QRFs, convoy length and fuel — the figures for a request for relaxation.',
@@ -62,6 +63,42 @@ const CR_HINT = {
   gate: 'The movement-control organisation, the Central Camp now (convoys inside and average stay) and the gate and camera log as the clocks run.' };
 function scopePlans(bid) { return S.plans.filter(P => !bid || P.brigade.id === bid); }
 const wrdPlans = bid => scopePlans(bid).filter(P => P.movType === 'WRD' && P.date === CFG().wrdDay);
+// ---------- Movements: what moves each day — convoys, people, leave party and vehicles, per brigade and from where to where
+const mvDayKey = d => { const n = parseInt(String(d || '').split(' ')[1], 10); return [isNaN(n) ? 99 : n, d || '']; };
+const mvDaySort = (a, b) => { const x = mvDayKey(a), y = mvDayKey(b); return x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0); };
+function mvRow(P) {
+  const st = P.stops || [], crew = (SIM.crewsOf(P.brigadeId).find(c => c.key === P.crewKey) || { members: [] }).members.length;
+  const teams = SIM.teamsOf(P.brigadeId), leave = P.leaveN || 0;
+  const bd = (P.units || []).reduce((a, u) => a + (((teams.find(t => t.key === u.teamKey) || {}).members) || []).length, 0);
+  return { P, day: P.date || 'Not dated', from: (st[0] && st[0].name) || P.base || P.from || '', to: (st.length && st[st.length - 1].name) || P.to || '',
+    crew, leave, people: crew + leave, veh: (P.vehicles && P.vehicles.length) || P.nVehicles || 0, bd, pk: (P.pickets || []).length };
+}
+function moveHTML(bid) {
+  const all = scopePlans(bid).map(mvRow); if (!all.length) return '<p class="small muted">No sanctioned convoys yet. Plan one, or sanction a request, and it is counted here.</p>';
+  const days = [...new Set(all.map(r => r.day))].sort(mvDaySort);
+  if (CR.mvDay !== 'all' && !days.includes(CR.mvDay)) { const w = CFG().wrdDay; CR.mvDay = days.includes(w) ? w : days.reduce((a, d) => all.filter(r => r.day === d).length > all.filter(r => r.day === a).length ? d : a, days[0]); }
+  const rows = CR.mvDay === 'all' ? all : all.filter(r => r.day === CR.mvDay);
+  const sum = (rs, k) => rs.reduce((a, r) => a + r[k], 0), n = v => (v || 0).toLocaleString();
+  const waiting = typeof sanQ !== 'undefined' ? sanQ.filter(q => q.status === 'pending' && (!bid || q.bid === bid) && (CR.mvDay === 'all' || (q.D && q.D.date) === CR.mvDay)).length : 0;
+  let h = '<div class="cr-ctl mv-days">' + days.map(d => '<button data-mvd="' + esc(d) + '" class="' + (CR.mvDay === d ? 'on' : '') + '">' + esc(d) + '</button>').join('') + '<button data-mvd="all" class="' + (CR.mvDay === 'all' ? 'on' : '') + '">All days</button></div>';
+  const tile = (l, v, s) => '<div class="mv-tile"><span>' + esc(l) + '</span><b>' + n(v) + '</b>' + (s ? '<i>' + esc(s) + '</i>' : '') + '</div>';
+  h += '<div class="mv-tiles">' + tile('Convoys moving', rows.length, waiting ? waiting + ' waiting for sanction' : '') + tile('People moving', sum(rows, 'people'), n(sum(rows, 'crew')) + ' crew + ' + n(sum(rows, 'leave')) + ' leave')
+    + tile('Leave party', sum(rows, 'leave'), 'going on leave') + tile('Vehicles', sum(rows, 'veh')) + tile('BD soldiers', sum(rows, 'bd'), 'clearing the routes') + tile('Pickets', sum(rows, 'pk'), 'posts on the routes') + '</div>';
+  // from -> to, per brigade
+  const fl = {}; for (const r of rows) { const k = r.P.brigade.id + '|' + r.from + '|' + r.to; const f = fl[k] || (fl[k] = { B: r.P.brigade, from: r.from, to: r.to, c: 0, crew: 0, leave: 0, people: 0, veh: 0, ids: [] }); f.c++; f.crew += r.crew; f.leave += r.leave; f.people += r.people; f.veh += r.veh; f.ids.push(r.P.id); }
+  const flows = Object.values(fl).sort((a, b) => b.people - a.people);
+  h += '<h3 class="mv-h">From → to</h3><table class="t"><thead><tr><th>Brigade</th><th>From</th><th>To</th><th class="num">Convoys</th><th class="num">Crew</th><th class="num">Leave</th><th class="num">People</th><th class="num">Vehicles</th><th>Convoys</th></tr></thead><tbody>'
+    + flows.map(f => '<tr><td><b>' + esc(f.B.name) + '</b></td><td>' + esc(f.from) + '</td><td><b>' + esc(f.to) + '</b></td><td class="num">' + f.c + '</td><td class="num">' + n(f.crew) + '</td><td class="num">' + n(f.leave) + '</td><td class="num"><b>' + n(f.people) + '</b></td><td class="num">' + n(f.veh) + '</td><td class="small muted">' + esc(f.ids.join(', ')) + '</td></tr>').join('') + '</tbody></table>';
+  // each convoy
+  h += '<h3 class="mv-h">Convoys' + (CR.mvDay === 'all' ? '' : ' on ' + esc(CR.mvDay)) + '</h3><div class="cr-scroll"><table class="t"><thead><tr><th>Convoy</th><th>Brigade</th>' + (CR.mvDay === 'all' ? '<th>Day</th>' : '') + '<th>Departs</th><th>From → to</th><th>Type</th><th class="num">People</th><th class="num">Leave</th><th class="num">Vehicles</th><th>Cargo</th></tr></thead><tbody>'
+    + rows.slice().sort((a, b) => mvDaySort(a.day, b.day) || a.P.dep - b.P.dep).map(r => '<tr data-mvp="' + esc(r.P.id) + '" class="mv-link"><td><b>' + esc(r.P.name) + '</b> <span class="small muted">' + esc(r.P.id) + '</span></td><td>' + esc(r.P.brigade.name) + '</td>' + (CR.mvDay === 'all' ? '<td>' + esc(r.day) + '</td>' : '')
+      + '<td class="mono">' + hm(r.P.dep) + '</td><td>' + esc(r.from) + ' <b>→</b> ' + esc(r.to) + '</td><td>' + esc(r.P.movType || '') + '</td><td class="num">' + n(r.people) + '</td><td class="num">' + n(r.leave) + '</td><td class="num">' + n(r.veh) + '</td><td>' + esc(r.P.cargo || '') + '</td></tr>').join('') + '</tbody></table></div>';
+  // the week
+  if (days.length > 1) { const mx = Math.max(1, ...days.map(d => sum(all.filter(r => r.day === d), 'people')));
+    h += '<h3 class="mv-h">The week</h3><div class="mv-week">' + days.map(d => { const rs = all.filter(r => r.day === d), p = sum(rs, 'people');
+      return '<button data-mvd="' + esc(d) + '" class="mv-wd' + (CR.mvDay === d ? ' on' : '') + '"><b>' + esc(d) + '</b><span class="mv-bar"><i style="width:' + Math.round(p / mx * 100) + '%"></i></span><span class="small muted">' + rs.length + ' convoy' + (rs.length === 1 ? '' : 's') + ' · ' + n(p) + ' people · ' + n(sum(rs, 'leave')) + ' leave</span></button>'; }).join('') + '</div>'; }
+  return h + '<div class="cr-note">Counts the sanctioned convoys that run in the simulator. People = the convoy crew plus the leave party it carries; BD teams clear the route and are counted on their own. Click a convoy to open it.</div>';
+}
 function crShell(bid) {
   return '<section class="panel crm" id="' + (bid ? 'crB' : 'crH') + '"><div class="ph"><div><h2>Control room' + (bid ? ' · ' + esc(BDE(bid).name) : ' · Movement Control') + '</h2><div class="phint">The movement SOP at work: what happens on the WRD day, whether it is feasible, what it needs and how well it is followed.</div></div></div>'
     + '<div class="cr-tabs">' + CR_TABS.map(([k, l]) => '<button data-crt="' + k + '" class="' + (CR.tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div><div class="cr-hint">ⓘ <span></span></div><div class="cr-body"></div></section>';
@@ -69,7 +106,7 @@ function crShell(bid) {
 function crRender(el, bid, force) {
   const body = $('.cr-body', el); $('.cr-hint span', el).textContent = CR_HINT[CR.tab];
   $$('[data-crt]', el).forEach(b => b.classList.toggle('on', b.dataset.crt === CR.tab));
-  const f = { wrd: wrdHTML, feas: feasHTML, tcv: tcvHTML, comp: compHTML, ready: readyHTML, bd: bdHTML, gate: gateHTML }[CR.tab];
+  const f = { move: moveHTML, wrd: wrdHTML, feas: feasHTML, tcv: tcvHTML, comp: compHTML, ready: readyHTML, bd: bdHTML, gate: gateHTML }[CR.tab];
   const h = f(bid); if (!force && body.dataset.h === h) return; body.dataset.h = h; body.innerHTML = h; crWire(el, bid);
 }
 function crMount(anchor, bid) {
@@ -231,7 +268,9 @@ function gateHTML(bid) {
 
 /* ----- wiring ----- */
 function crWire(el, bid) {
-  const re = () => crRender(el, bid, true); const on = (id, fn, evn) => { const e = $('#' + id, el); if (e) e[evn || 'onchange'] = () => { fn(e); re(); }; };
+  const re = () => crRender(el, bid, true);
+  $$('[data-mvd]', el).forEach(b => b.onclick = () => { CR.mvDay = b.dataset.mvd; re(); });
+  $$('[data-mvp]', el).forEach(r => r.onclick = () => go('#/convoy/' + r.dataset.mvp)); const on = (id, fn, evn) => { const e = $('#' + id, el); if (e) e[evn || 'onchange'] = () => { fn(e); re(); }; };
   on('fsSeason', e => CR.season = e.value); on('fsCut', e => CR.cut = +e.value); on('fsHalt', e => CR.halt = +e.value);
   on('tfTroops', e => CR.troops = Math.max(100, Math.min(6000, +e.value || 2000))); on('tfPkt', e => CR.pkt = Math.max(8, Math.min(30, +e.value || 15)));
   const r = $('#tfPer', el); if (r) r.oninput = () => { CR.tcv = +r.value; re(); };

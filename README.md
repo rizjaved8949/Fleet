@@ -102,7 +102,8 @@ The login screen fills in these credentials for you.
 
    **Demo convoys, one per case.** The WRD day (Sat 6 Dec) has C3, C18, C19 and C20: through the Central Camp, bypassing it, and the far brigade's forced halt. C1 runs to plan. C2, C6, C10 and C12 are cancelled. C3 is the WRD (3 packets) and C10 the rearward move (police patrol, leave party). C2 and C6 were sanctioned by Movement Control. C9 shows overtaking and C11 a drop-off on the move. C13 has 18 vehicles in 2 packets with an MP-300. In C14 the BD clearance runs past 10:30. C15 is held past the cut-off and postponed. C16 is not closed by 16:00. C17 is an emergency medevac on a Friday. The sanction queue starts with one request waiting (Convoy 18) and one not sanctioned (Convoy 19).
 
-7. **Control room (Movement Control and brigade dashboards).** Seven tabs, each with a "how to read" hint:
+7. **Control room (Movement Control and brigade dashboards).** Eight tabs, each with a "how to read" hint:
+   - **Movements**: what moves each day. Convoys, people (crew plus leave party), leave party, vehicles, BD soldiers and pickets; each brigade's routes from base to destination; every convoy of the day; and the week day by day. It opens on the WRD day.
    - **WRD day**: every brigade's WRD on one timeline (BD, pre-move, the move, the Central Camp halt) against the SOP times, plus the leave tracker (W, W+1, W+2, W+3).
    - **Feasibility**: will each brigade close in daylight? Season, a shorter BD time and the camp halt change the verdict and the latest safe start.
    - **TCV what-if**: 10 against up to 15 troops per TCV: TCVs, jammer vehicles, packets, QRFs, column length and fuel.

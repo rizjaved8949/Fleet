@@ -683,3 +683,21 @@ table.comp td,table.comp th{font-size:12.5px}table.comp tr.tot td{border-top:2px
 .glog{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:2px}
 .glog>div{display:grid;grid-template-columns:44px 20px 1fr;gap:6px;font-size:12px;padding:4px 6px;border-radius:6px}.glog>div:nth-child(odd){background:var(--panel2,#f7f8f6)}.glog>div.bad{background:rgba(194,100,1,.14)}
 @media (max-width:760px){.sg-grid{grid-template-columns:1fr}.gn{width:150px}.gx,.glg{margin-left:150px}.kv3{grid-template-columns:1fr}}
+
+/* control room: Movements tab */
+.mv-days{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.mv-days button,.mv-wd{border:1px solid var(--line,#dadce0);background:var(--panel,#fff);border-radius:8px;padding:5px 11px;font:600 12.5px inherit;cursor:pointer;color:inherit}
+.mv-days button.on{background:#1f3d2b;color:#fff;border-color:#1f3d2b}
+.mv-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.mv-tile{border:1px solid var(--line,#dadce0);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:2px;background:var(--panel,#fff)}
+.mv-tile span{font-size:11.5px;font-weight:600;color:var(--ink3,#5f6368)}
+.mv-tile b{font:600 22px/1.2 var(--mono,ui-monospace,monospace)}
+.mv-tile i{font-style:normal;font-size:11px;color:var(--ink3,#5f6368)}
+.mv-h{font-size:13.5px;margin:16px 0 6px}
+.mv-link{cursor:pointer}
+.mv-link:hover td{background:var(--panel2,#f7f8f6)}
+.mv-week{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.mv-wd{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;font-weight:400;padding:8px 10px}
+.mv-wd.on{border-color:#1f3d2b;box-shadow:inset 0 0 0 1px #1f3d2b}
+.mv-bar{display:block;height:7px;border-radius:4px;background:var(--line,#e3e3e3);overflow:hidden}
+.mv-bar i{display:block;height:100%;background:#c9a227}

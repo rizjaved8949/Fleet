@@ -242,7 +242,9 @@ var MAPENG = (function () {
     get mpp() { return mppOf(this.zoom); }
     setView(cx, cy, zoom) { this.cx = clamp(cx, 0, W); this.cy = clamp(cy, 0, H); if (zoom !== undefined) this.zoom = clamp(zoom, this.minZoom(), ZMAX); if (this.mode === '3d') { this.cam.tx = this.cx; this.cam.ty = this.cy; this.cam.dist = this.distForZoom(this.zoom); } this.dirtyT = this.dirtyO = true; }
     minZoom() { const [w, h] = this.size(); return Math.max(0, Math.log2(MPP0 / Math.max(W / w, H / h)) - 0.15); }
-    fitBox(x0, y0, x1, y1, pad) { const [w, h] = this.size(); pad = pad || 40; const mpp = Math.max((x1 - x0) / Math.max(50, w - 2 * pad), (y1 - y0) / Math.max(50, h - 2 * pad)); const z = Math.log2(MPP0 / Math.max(mpp, 0.3)); this.setView((x0 + x1) / 2, (y0 + y1) / 2, z); }
+    // An empty box (no convoys yet: bbox of nothing is inverted, x0 > x1) used to zoom to the maximum on the world's corner,
+    // leaving one corner tile in a grey view. Show the whole area instead; a single point gets a few km around it.
+    fitBox(x0, y0, x1, y1, pad) { if (!(x1 >= x0 && y1 >= y0) || ![x0, y0, x1, y1].every(Number.isFinite)) { x0 = 0; y0 = 0; x1 = W; y1 = H; } else if (x1 - x0 < 500 && y1 - y0 < 500) { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; x0 = cx - 2500; x1 = cx + 2500; y0 = cy - 2500; y1 = cy + 2500; } const [w, h] = this.size(); pad = pad || 40; const mpp = Math.max((x1 - x0) / Math.max(50, w - 2 * pad), (y1 - y0) / Math.max(50, h - 2 * pad)); const z = Math.log2(MPP0 / Math.max(mpp, 0.3)); this.setView((x0 + x1) / 2, (y0 + y1) / 2, z); }
     zoomBy(d, sx, sy) {
       if (this.mode === '3d') { this.cam.dist = clamp(this.cam.dist * Math.pow(2, -d), 250, 90000); this.dirtyO = true; return; }
       const [w, h] = this.size(); if (sx === undefined) { sx = w / 2; sy = h / 2; } const before = this.toWorld(sx, sy); this.zoom = clamp(this.zoom + d, this.minZoom(), ZMAX); const after = this.toWorld(sx, sy); this.cx = clamp(this.cx + before[0] - after[0], 0, W); this.cy = clamp(this.cy + before[1] - after[1], 0, H); this.dirtyT = this.dirtyO = true;
